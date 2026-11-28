@@ -1,49 +1,14 @@
 {
-  "defaultWorld": "goose",
-  "worlds": {
-    "goose": {
-      "id": "goose",
-      "name": "肥鵝美食場",
-      "tagline": "歡樂大胃王巡迴",
-      "icon": "🦢",
-      "ambientType": "sparkles",
-      "palette": {
-        "primary": "#ff6433",
-        "secondary": "#ff9f1c",
-        "glow": "rgba(255, 100, 51, 0.34)"
-      }
-    },
-    "bikini": {
-      "id": "bikini",
-      "name": "比奇堡冒險大世界",
-      "tagline": "海底慢遊",
-      "icon": "🧽",
-      "ambientType": "bubbles",
-      "palette": {
-        "primary": "#0ea5e9",
-        "secondary": "#facc15",
-        "glow": "rgba(14, 165, 233, 0.34)"
-      }
-    },
-    "ghibli": {
-      "id": "ghibli",
-      "name": "吉卜力手繪奇幻世界",
-      "tagline": "自然童話慢旅",
-      "icon": "🌿",
-      "ambientType": "leaves",
-      "palette": {
-        "primary": "#10b981",
-        "secondary": "#f59e0b",
-        "glow": "rgba(16, 185, 129, 0.32)"
-      }
-    }
-  },
+  "defaultWorld": "theme3",
   "schedules": [
     {
       "id": "cny-2027",
-      "name": "春節限定・金馬迎春美食節",
-      "tagline": "過年不踩雷",
+      "baseWorld": "theme3",
+      "name": "春節限定・金馬迎春美食場",
+      "tagline": "春節限定",
       "icon": "🏮",
+      "headerTitle": "吃啥？春節美食大冒險",
+      "headerSubtitle": "新春走春不踩雷！點擊五大主場開啟年味巡迴",
       "startAt": "2027-02-01T00:00:00+08:00",
       "endAt": "2027-02-20T23:59:59+08:00",
       "ambientType": "lanterns",
@@ -55,9 +20,12 @@
     },
     {
       "id": "mid-autumn-2027",
-      "name": "中秋限定・月圓烤肉夜",
-      "tagline": "賞月吃宵夜",
+      "baseWorld": "theme2",
+      "name": "中秋限定・月圓烤肉奇幻島",
+      "tagline": "中秋限定",
       "icon": "🌕",
+      "headerTitle": "吃啥？中秋月圓美食島",
+      "headerSubtitle": "賞月烤肉微醺夜！點擊五大領地開啟中秋巡迴",
       "startAt": "2027-09-10T00:00:00+08:00",
       "endAt": "2027-09-20T23:59:59+08:00",
       "ambientType": "osmanthus",

@@ -93,3 +93,29 @@ body {
   color: #ffffff;
   box-shadow: 0 8px 20px -4px var(--brand-glow);
 }
+
+/* 世界觀互動地圖微光脈衝與漂浮粒子 */
+@keyframes portalPulse {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+@keyframes portalFloat {
+  0%, 100% { transform: translateY(0px) scale(1); opacity: 0.35; }
+  50% { transform: translateY(-18px) scale(1.15); opacity: 0.75; }
+}
+
+.portal-pulse-ring {
+  animation: portalPulse 2.2s ease-out infinite;
+}
+
+.portal-ambient-dot {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255,255,255,0.85), rgba(255,255,255,0));
+  animation: portalFloat 4.5s ease-in-out infinite;
+}
+.portal-ambient-dot.dot-1 { width: 10px; height: 10px; top: 18%; left: 22%; animation-delay: 0s; }
+.portal-ambient-dot.dot-2 { width: 14px; height: 14px; top: 42%; left: 78%; animation-delay: 1.1s; }
+.portal-ambient-dot.dot-3 { width: 8px; height: 8px; top: 68%; left: 30%; animation-delay: 2.2s; }
+.portal-ambient-dot.dot-4 { width: 12px; height: 12px; top: 80%; left: 68%; animation-delay: 3.1s; }

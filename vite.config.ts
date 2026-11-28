@@ -26,9 +26,9 @@ export default defineConfig({
         start_url: '/',
       },
       workbox: {
-        // 不把整套 15MB tiles-v2 塞進初始 precache，改用執行期按需快取
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff,woff2}'],
-        globIgnores: ['**/tiles-v2/**', '**/themes/**'],
+        // 不把整套 tiles-v2 與 15 張高畫質世界觀大圖塞進初始 precache，改用執行期按需快取
+        globPatterns: ['**/*.{js,css,html,svg,ico,woff,woff2}'],
+        globIgnores: ['**/tiles-v2/**', '**/themes/**', '**/images/theme*/**'],
         runtimeCaching: [
           {
             // Geohash 瓦片與版本雜湊 (?v=hash) 命中率 >95%
@@ -57,8 +57,8 @@ export default defineConfig({
             },
           },
           {
-            // 節慶皮膚圖檔按需快取
-            urlPattern: /\/themes\/.*\.(png|jpg|jpeg|webp|svg)$/i,
+            // 世界觀與節慶皮膚大圖按需快取
+            urlPattern: /\/(themes|images\/theme\d+)\/.*\.(png|jpg|jpeg|webp|svg)$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'eatwhat-v2-theme-assets',

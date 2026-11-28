@@ -1,58 +1,124 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
 import { useThemeStore } from '@/stores/useThemeStore';
+import { triggerNativeHaptic } from '@/shared/native/bridge';
+
+type PortalZoneId = 'eatwhat' | 'nightlife' | 'cafe' | 'date' | 'citywalk';
 
 export const PortalPage: React.FC = () => {
   const navigate = useNavigate();
   const { activeWorldSkin, isSeasonalEventActive } = useThemeStore();
+  const [activeHoverId, setActiveHoverId] = useState<PortalZoneId | null>(null);
+
+  const handleZoneClick = (zone: PortalZoneId) => {
+    triggerNativeHaptic('medium');
+    if (zone === 'eatwhat') {
+      navigate('/eat');
+    } else {
+      navigate(`/islands/${zone}`);
+    }
+  };
+
+  const zones: Array<{
+    id: PortalZoneId;
+    pulseColor: string;
+    badgeBg: string;
+    showArrow?: boolean;
+  }> = [
+    { id: 'eatwhat', pulseColor: 'rgba(255, 100, 51, 0.55)', badgeBg: 'linear-gradient(135deg, #ff6433, #f59e0b)', showArrow: true },
+    { id: 'nightlife', pulseColor: 'rgba(168, 85, 247, 0.5)', badgeBg: 'linear-gradient(135deg, #7c3aed, #ec4899)' },
+    { id: 'cafe', pulseColor: 'rgba(14, 165, 233, 0.5)', badgeBg: 'linear-gradient(135deg, #0284c7, #06b6d4)' },
+    { id: 'date', pulseColor: 'rgba(244, 63, 94, 0.5)', badgeBg: 'linear-gradient(135deg, #e11d48, #f472b6)' },
+    { id: 'citywalk', pulseColor: 'rgba(245, 158, 11, 0.5)', badgeBg: 'linear-gradient(135deg, #d97706, #10b981)' },
+  ];
 
   return (
-    <div className="eatwhat-shell justify-between p-6">
-      <div className="space-y-2 pt-6 text-center">
-        <div className="text-5xl">{activeWorldSkin.icon}</div>
-        {isSeasonalEventActive && (
-          <span
-            className="inline-block rounded-full px-3 py-1 text-xs font-extrabold text-white"
-            style={{ backgroundColor: 'var(--brand-primary)' }}
-          >
-            🎉 期間限定活動皮膚
-          </span>
-        )}
-        <h1 className="text-2xl font-black tracking-tight">{activeWorldSkin.name}</h1>
-        <p className="text-sm" style={{ color: 'var(--text-sub)' }}>
-          {activeWorldSkin.tagline} · 吃啥 2.0 冒險大世界
-        </p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 my-8">
-        {[
-          { icon: '🍽️', title: '吃啥推薦', sub: 'Geohash 極速抽籤', path: '/eat' },
-          { icon: '☕', title: '六座咖啡島', sub: 'Step 3 懶載入遷移', path: '/eat' },
-          { icon: '🍸', title: '微醺夜生活', sub: 'Step 3 懶載入遷移', path: '/eat' },
-          { icon: '💘', title: '約會救星', sub: '40 張破冰話題卡', path: '/eat' },
-        ].map((island) => (
-          <button
-            key={island.title}
-            type="button"
-            onClick={() => navigate(island.path)}
-            className="surface-card flex flex-col items-start gap-1 rounded-2xl p-4 text-left transition active:scale-95"
-          >
-            <span className="text-2xl">{island.icon}</span>
-            <span className="text-sm font-extrabold">{island.title}</span>
-            <span className="text-[11px]" style={{ color: 'var(--text-sub)' }}>
-              {island.sub}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      <button
-        type="button"
-        onClick={() => navigate('/eat')}
-        className="brand-btn w-full rounded-2xl py-3.5 text-sm font-black"
+    <div className="eatwhat-shell !pb-0 overflow-hidden bg-[#070b14]">
+      {/* 頂部世界觀歡迎 Bar */}
+      <header
+        className="sticky top-0 z-20 px-4 py-3 backdrop-blur-md"
+        style={{
+          background: 'linear-gradient(180deg, rgba(7, 11, 20, 0.92), rgba(7, 11, 20, 0.72))',
+          borderBottom: '1px solid rgba(255,255,255,0.1)',
+        }}
       >
-        🚀 立刻進入「吃啥 2.0」
-      </button>
+        <div className="flex items-center gap-2.5">
+          <span className="text-2xl drop-shadow">{activeWorldSkin.icon}</span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1
+                className="truncate text-lg font-black"
+                style={{ color: activeWorldSkin.headerColor, textShadow: '0 2px 6px rgba(0,0,0,0.65)' }}
+              >
+                {activeWorldSkin.headerTitle}
+              </h1>
+              <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                {isSeasonalEventActive ? `🎉 ${activeWorldSkin.tagline}` : activeWorldSkin.tagline}
+              </span>
+            </div>
+            <p className="truncate text-[11px]" style={{ color: activeWorldSkin.subtitleColor }}>
+              {activeWorldSkin.headerSubtitle}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {/* 全幅互動世界觀插畫地圖舞台 */}
+      <div className="relative flex-1 overflow-y-auto bg-[#070b14]">
+        <div className="relative w-full select-none">
+          <img
+            src={activeWorldSkin.images.portal}
+            alt={activeWorldSkin.headerTitle}
+            className="block h-auto w-full object-cover"
+            loading="eager"
+          />
+
+          {/* 世界觀動態氛圍微粒子 */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div className="portal-ambient-dot dot-1" />
+            <div className="portal-ambient-dot dot-2" />
+            <div className="portal-ambient-dot dot-3" />
+            <div className="portal-ambient-dot dot-4" />
+          </div>
+
+          {/* 5 大精準紅框校驗互動熱區按鈕 */}
+          {zones.map((z) => {
+            const coord = activeWorldSkin.hotspotCoords[z.id];
+            const btn = activeWorldSkin.buttons[z.id];
+            const isHover = activeHoverId === z.id;
+            return (
+              <button
+                key={z.id}
+                type="button"
+                onClick={() => handleZoneClick(z.id)}
+                onMouseEnter={() => setActiveHoverId(z.id)}
+                onMouseLeave={() => setActiveHoverId(null)}
+                aria-label={`進入${btn.label}`}
+                className="absolute z-10 flex items-center justify-center transition-transform duration-200"
+                style={{
+                  top: coord.top,
+                  left: coord.left,
+                  transform: isHover ? 'translate(-50%, -50%) scale(1.08)' : 'translate(-50%, -50%)',
+                }}
+              >
+                <span
+                  className="portal-pulse-ring pointer-events-none absolute inset-0 rounded-full"
+                  style={{ backgroundColor: z.pulseColor }}
+                />
+                <span
+                  className="relative flex items-center gap-1 whitespace-nowrap rounded-full border border-white/40 px-3 py-1.5 text-xs font-black text-white shadow-lg"
+                  style={{ background: z.badgeBg }}
+                >
+                  <span>{btn.icon}</span>
+                  <span>{btn.label}</span>
+                  {z.showArrow && <ChevronRight size={13} />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 };

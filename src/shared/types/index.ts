@@ -83,20 +83,54 @@ export interface WorldPalette {
   glow: string;
 }
 
+export interface HotspotCoord {
+  top: string;
+  left: string;
+}
+
 export interface WorldThemeSkin {
   id: string;
   name: string;
   tagline: string;
   icon: string;
+  headerTitle: string;
+  headerSubtitle: string;
+  headerColor: string;
+  subtitleColor: string;
   ambientType: 'sparkles' | 'bubbles' | 'leaves' | 'lanterns' | 'osmanthus';
   palette: WorldPalette;
+  images: {
+    portal: string;
+    coffee: string;
+    nightlife: string;
+    date: string;
+    citywalk: string;
+  };
+  buttons: {
+    eatwhat: { label: string; icon: string };
+    nightlife: { label: string; icon: string };
+    cafe: { label: string; icon: string };
+    date: { label: string; icon: string };
+    citywalk: { label: string; icon: string };
+  };
+  modals: {
+    cafe: { title: string; subtitle: string };
+    nightlife: { title: string; subtitle: string };
+    date: { title: string; subtitle: string };
+    citywalk: { title: string; subtitle: string };
+  };
+  hotspotCoords: {
+    eatwhat: HotspotCoord;
+    nightlife: HotspotCoord;
+    cafe: HotspotCoord;
+    date: HotspotCoord;
+    citywalk: HotspotCoord;
+  };
   startAt?: string;
   endAt?: string;
-  assetsBaseUrl?: string;
 }
 
 export interface SeasonThemeConfig {
   defaultWorld: string;
-  worlds: Record<string, WorldThemeSkin>;
-  schedules: WorldThemeSkin[];
+  schedules: Array<Partial<WorldThemeSkin> & { id: string; baseWorld?: string; startAt: string; endAt: string }>;
 }

@@ -5,6 +5,7 @@ import { SkeletonCard } from '@/shared/ui/SkeletonCard';
 
 // 全面 Route-based Code Splitting，保持首屏 JS 極致輕量
 const PortalPage = lazy(() => import('@/features/islands/portal/PortalPage'));
+const IslandMapPage = lazy(() => import('@/features/islands/IslandMapPage'));
 const RecommendPage = lazy(() => import('@/features/recommend/RecommendPage'));
 const FootprintPage = lazy(() => import('@/features/footprint/FootprintPage'));
 const ManagePage = lazy(() => import('@/features/manage/ManagePage'));
@@ -25,6 +26,10 @@ export const router = createHashRouter([
   {
     path: '/',
     element: withSuspense(<PortalPage />),
+  },
+  {
+    path: '/islands/:islandId',
+    element: withSuspense(<IslandMapPage />),
   },
   {
     element: <EatWhatLayout />,

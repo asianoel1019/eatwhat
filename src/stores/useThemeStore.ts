@@ -1,19 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ColorSchemePref, SeasonThemeConfig, WorldPalette, WorldThemeSkin } from '@/shared/types';
+import { BUILTIN_WORLD_SKINS, resolveBuiltinSkin } from '@/shared/config/worldSkins';
 
-const DEFAULT_SKIN: WorldThemeSkin = {
-  id: 'goose',
-  name: '肥鵝美食場',
-  tagline: '歡樂大胃王巡迴',
-  icon: '🦢',
-  ambientType: 'sparkles',
-  palette: {
-    primary: '#ff6433',
-    secondary: '#ff9f1c',
-    glow: 'rgba(255, 100, 51, 0.34)',
-  },
-};
+const ENV_DEFAULT_SKIN = resolveBuiltinSkin(import.meta.env.VITE_APP_THEME as string | undefined);
 
 function resolveScheme(pref: ColorSchemePref): 'light' | 'dark' {
   if (pref !== 'auto') return pref;
@@ -35,12 +25,27 @@ function applyThemeToDom(scheme: 'light' | 'dark', worldId: string, palette: Wor
   }
 }
 
+function mergeSeasonalSkin(
+  override: Partial<WorldThemeSkin> & { id: string; baseWorld?: string }
+): WorldThemeSkin {
+  const base = resolveBuiltinSkin(override.baseWorld || override.id);
+  return {
+    ...base,
+    ...override,
+    palette: { ...base.palette, ...(override.palette || {}) },
+    images: { ...base.images, ...(override.images || {}) },
+    buttons: { ...base.buttons, ...(override.buttons || {}) },
+    modals: { ...base.modals, ...(override.modals || {}) },
+    hotspotCoords: { ...base.hotspotCoords, ...(override.hotspotCoords || {}) },
+  };
+}
+
 interface ThemeState {
   // 軸線 B：開放使用者控制的日夜明暗偏好
   schemePref: ColorSchemePref;
   resolvedScheme: 'light' | 'dark';
 
-  // 軸線 A：營運端遠端排程控制的世界觀皮膚 (不開放使用者手動切換)
+  // 軸線 A：營運端遠端排程控制的世界觀皮膚 (含 5 張大圖與精準按鈕座標，不開放用戶切換)
   activeWorldId: string;
   activeWorldSkin: WorldThemeSkin;
   activePalette: WorldPalette;
@@ -55,9 +60,9 @@ export const useThemeStore = create<ThemeState>()(
     (set, get) => ({
       schemePref: 'auto',
       resolvedScheme: resolveScheme('auto'),
-      activeWorldId: DEFAULT_SKIN.id,
-      activeWorldSkin: DEFAULT_SKIN,
-      activePalette: DEFAULT_SKIN.palette,
+      activeWorldId: ENV_DEFAULT_SKIN.id,
+      activeWorldSkin: ENV_DEFAULT_SKIN,
+      activePalette: ENV_DEFAULT_SKIN.palette,
       isSeasonalEventActive: false,
 
       setSchemePref: (pref) => {
@@ -69,7 +74,6 @@ export const useThemeStore = create<ThemeState>()(
           set({ schemePref: pref, resolvedScheme: nextResolved });
         };
 
-        // 支援 View Transitions API 時啟用絲滑過場
         if (typeof document !== 'undefined' && 'startViewTransition' in document) {
           (document as Document & { startViewTransition: (cb: () => void) => void }).startViewTransition(runUpdate);
         } else {
@@ -85,7 +89,7 @@ export const useThemeStore = create<ThemeState>()(
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const cfg: SeasonThemeConfig = await res.json();
 
-          // 營運/開發者專屬隱藏預覽參數 (?previewWorld=cny-2027)
+          // 營運/開發者專屬預覽參數 (?previewWorld=theme1 | theme2 | theme3 | cny-2027)
           const params = new URLSearchParams(window.location.search);
           const previewId = params.get('previewWorld');
 
@@ -93,22 +97,28 @@ export const useThemeStore = create<ThemeState>()(
           let isSeasonal = false;
 
           if (previewId) {
-            selected = cfg.schedules.find(s => s.id === previewId) || cfg.worlds[previewId];
-            isSeasonal = cfg.schedules.some(s => s.id === previewId);
+            const sched = cfg.schedules.find((s) => s.id === previewId);
+            if (sched) {
+              selected = mergeSeasonalSkin(sched);
+              isSeasonal = true;
+            } else if (BUILTIN_WORLD_SKINS[previewId] || ['1', '2', '3', 'bikini', 'ghibli', 'goose'].includes(previewId)) {
+              selected = resolveBuiltinSkin(previewId);
+            }
           }
 
           if (!selected) {
             const nowMs = Date.now();
-            const activeSchedule = cfg.schedules.find(s => {
-              const start = s.startAt ? Date.parse(s.startAt) : 0;
-              const end = s.endAt ? Date.parse(s.endAt) : Infinity;
+            const activeSchedule = cfg.schedules.find((s) => {
+              const start = Date.parse(s.startAt);
+              const end = Date.parse(s.endAt);
               return nowMs >= start && nowMs <= end;
             });
             if (activeSchedule) {
-              selected = activeSchedule;
+              selected = mergeSeasonalSkin(activeSchedule);
               isSeasonal = true;
             } else {
-              selected = cfg.worlds[cfg.defaultWorld] || DEFAULT_SKIN;
+              const envOverride = import.meta.env.VITE_APP_THEME as string | undefined;
+              selected = resolveBuiltinSkin(envOverride || cfg.defaultWorld);
             }
           }
 
@@ -121,9 +131,13 @@ export const useThemeStore = create<ThemeState>()(
             isSeasonalEventActive: isSeasonal,
           });
         } catch {
-          const { activeWorldId, activePalette } = get();
-          applyThemeToDom(nextResolved, activeWorldId, activePalette);
-          set({ resolvedScheme: nextResolved });
+          const fallback = resolveBuiltinSkin(get().activeWorldId);
+          applyThemeToDom(nextResolved, fallback.id, fallback.palette);
+          set({
+            resolvedScheme: nextResolved,
+            activeWorldSkin: fallback,
+            activePalette: fallback.palette,
+          });
         }
       },
     }),
@@ -132,7 +146,6 @@ export const useThemeStore = create<ThemeState>()(
       partialize: (state) => ({
         schemePref: state.schemePref,
         activeWorldId: state.activeWorldId,
-        activeWorldSkin: state.activeWorldSkin,
         activePalette: state.activePalette,
       }),
     }
