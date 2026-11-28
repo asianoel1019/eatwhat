@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant" data-scheme="dark" data-world="goose">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c0d11" id="meta-theme-color" />
+    <title>吃啥? EatWhat 2.0</title>
+    <!-- Anti-FOUC: React 掛載前同步套用上次日夜明暗與營運節慶色系，零白屏閃爍 -->
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('eatwhat-v2-theme');
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            var st = parsed && parsed.state ? parsed.state : parsed;
+            var pref = st && st.schemePref ? st.schemePref : 'auto';
+            var resolved = pref;
+            if (pref === 'auto') {
+              var h = new Date().getHours();
+              resolved = h >= 6 && h < 18 ? 'light' : 'dark';
+            }
+            document.documentElement.dataset.scheme = resolved;
+            if (st && st.activeWorldId) {
+              document.documentElement.dataset.world = st.activeWorldId;
+            }
+            if (st && st.activePalette && st.activePalette.primary) {
+              document.documentElement.style.setProperty('--brand-primary', st.activePalette.primary);
+              if (st.activePalette.secondary) {
+                document.documentElement.style.setProperty('--brand-secondary', st.activePalette.secondary);
+              }
+              if (st.activePalette.glow) {
+                document.documentElement.style.setProperty('--brand-glow', st.activePalette.glow);
+              }
+            }
+            var meta = document.getElementById('meta-theme-color');
+            if (meta) meta.setAttribute('content', resolved === 'light' ? '#faf7f2' : '#0c0d11');
+          }
+        } catch (_) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

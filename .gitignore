@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dev-dist/
+
+# Generated Geohash tiles (compiled locally or on server via `npm run tiles:compile`)
+public/tiles-v2/gh/
+public/tiles-v2/quarantine.json
+
+# Env & local secrets
+.env
+.env.local
+.env.*.local
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
