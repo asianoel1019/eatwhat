@@ -1,85 +1,119 @@
-# 🍽️ 吃啥 2.0（EatWhat 2.0）總體架構規劃書
+# 🍽️ 吃啥?（EatWhat）
 
-> **文件目的**：本系列計畫書為「吃啥（EatWhat）」由 1.0 純前端單機版升級至 2.0 現代化架構之完整藍圖。全案採**分階段、低風險、可獨立驗收**的方式推進，確保每個 Phase 都能交付可用且有感升級的產品。
+> **3 秒解決「今天吃什麼」的 Local-First 隨身美食決策器**  
+> 結合 Geohash 空間檢索、即時天氣感知、單手滑卡決策、多人共決擂台與拍立得美食手札，打造離線也能 0.3 秒開抽的現代化行動 Web / PWA 應用。
 
 ---
 
-## 一、1.0 現況診斷與 2.0 升級動機
+## ✨ 核心功能亮點
 
-| 面向 | 吃啥 1.0 現況 | 吃啥 2.0 升級目標 |
+### 🎯 智慧推薦主舞台
+* **3 秒掃視單手滑卡**：針對推薦的 3 間精選店家，支援**右滑「👍 就吃這家」**、**左滑「⏭️ 只換掉這張」**（保留另外 2 間想吃的候選）。
+* **即時天氣與時段感知**：串接免 API Key 的 Open-Meteo 即時氣象，雨天自動提高 350m 內近距離與熱湯鍋物權重、炎熱優先推薦冰品與清爽料理。
+* **🚨 尖峰排隊預警 & 200m Plan B 秒速救援**：午晚餐尖峰針對高人氣名店提示排隊風險；走到現場發現客滿或臨時公休時，一鍵秒換隔壁走路 3 分鐘內的營業備案。
+* **🧬 跨日味蕾抗疲勞記憶**：自動記錄近期用餐紀錄，幫前幾天常吃的菜系適度降權，避免天天吃重複料理。
+* **🛵 A ➔ B 下班順路走廊**：任選起點與終點（如公司 ➔ 住家），自動計算沿途店家的「額外繞道公尺數」，順路買晚餐不繞遠路。
+* **🗺️ 列表 / 迷你地圖一鍵切換**：懶載入 Leaflet 互動地圖，標註 `#1 / #2 / #3` 店家與順路走廊路徑線。
+* **✨ 一句話 AI 情境篩選**：輸入「*下雨不想走遠、200 內想喝熱湯、不要拉麵*」即可轉換為篩選條件（支援 Cloudflare Worker Gemini API 代理，離線自動降級本地語意解析）。
+
+### 🎮 趣味決策與社交玩法
+* **⚔️ 雙人 / 多人美食共決擂台**：8 強 1v1 淘汰賽快速終結「隨便」，一鍵複製 LINE 揪團召集令，並內建連線開房短碼擴充架構。
+* **🎡 命運大轉盤 & 神秘盲盒**：6 選 1 轉盤與盲盒開箱，把選擇障礙交給命運。
+* **🏃‍♂️ 4 站美食馬拉松**：依開胃 ➔ 主力正餐 ➔ 甜品降溫 ➔ 散步收尾規劃順向吃喝路線。
+
+### 📸 個人美食手札與口袋交換
+* **🎞️ 拍立得美食回憶牆**：上傳餐點實拍建立復古拍立得相片牆，支援「今天再吃一次」。
+* **🧬 味蕾 DNA 與飲食週曆**：視覺化呈現個人料理偏好比例與近期決策時光軸。
+* **📋 智慧菜單文字拆解器**：貼上雜亂的評論或外送文字，自動拆解菜名、價格、分類並推算店家均消價位。
+* **🎁 私房愛店口令交換**：將收藏與私房筆記打包為 `EATWHAT_PACK:...` 分享口令，貼給朋友即可一鍵無損合併匯入。
+
+### 🎨 雙軸主題系統
+* **👑 營運端遠端節慶皮膚（`/config/season-theme.json`）**：支援春節、中秋、週年慶等活動檔期自動排程換裝與主色注入，無須重新發版即可讓全站換上節慶新裝。
+* **👤 使用者日夜護眼模式**：提供「☀️ 日光早午餐（暖米白）」、「🌙 深夜食堂（暗黑）」與「⏱️ 智慧自動」三段切換，兼顧白天戶外清晰度與夜間護眼。
+
+---
+
+## 🏗️ 系統架構與技術棧
+
+| 層級 | 採用技術 | 設計重點 |
 | :--- | :--- | :--- |
-| **前端結構** | `App.tsx` 達 64.6 KB（25+ `useState`、13 個 Modal 集中管理） | **Feature-Sliced 模組化** + Zustand 全域狀態 + 獨立頁面元件 |
-| **首屏效能** | 單一主包 `index.js` 達 **1,316 KB**（700+ KB 靜態路線資料一次載入） | **Route-based Code Splitting + 動態資料載入**，首屏 JS 壓縮至 **< 350 KB** |
-| **導覽與分享** | 純狀態切換，無 URL 路由，無法分享單店/房間連結，手機返回鍵體驗不佳 | **React Router v7** 深層連結 + Android/PWA 返回鍵攔截關閉抽屜 |
-| **決策智慧** | 規則權重引擎（時間/距離/菜系/跨日抗疲勞/Plan B） | **Hybrid AI + 天氣感知**（即時降雨/氣溫權重 + 一句話 AI 情境篩選 + 拍菜單識別） |
-| **資料與同步** | 純本地 Dexie (IndexedDB)，換裝置會遺失拍立得與私房筆記 | **Local-First 本地優先 + 選配雲端同步**（離線依舊秒開，登入自動跨裝置同步） |
-| **多人共決** | 單機傳手機盲投 / 8 強 PK | **即時多人房間（Realtime Room）**：掃 QR Code / 連結各自手機同步投票 |
-| **原生體驗** | 已裝 `@capacitor/core` 但主要使用 Web API | 完整整合 **Capacitor 原生外掛**（相機、高精度定位、原生震動、原生分享） |
+| **前端核心** | React 19 + TypeScript + Vite 6 | Feature-Sliced 模組化、Route-based Code Splitting（首屏 JS ~228 KB / Gzip ~72 KB） |
+| **樣式與設計系統** | Tailwind CSS v4 + CSS Variables | 統一 Design Tokens、雙軸主題零閃爍（Anti-FOUC）、原生感 Bottom Sheet |
+| **路由與狀態管理** | React Router v7 + Zustand | 深層連結支援、持久化地點/主題狀態 |
+| **本地優先資料庫** | Dexie (IndexedDB) + `useLiveQuery` | 離線秒開、本地零延遲操作、保護使用者私房筆記與照片 |
+| **空間瓦片與 ETL** | Geohash Precision 6 + Node.js ETL | 互不重疊空間網格、抗碰撞 SHA-1 ID、9 宮格平行載入與 `?v=hash` 永久快取 |
+| **PWA 與地圖** | `vite-plugin-pwa` + Leaflet | 離線按需快取（Geohash 瓦片與皮膚圖檔獨立快取）、地圖模組零首屏負擔 |
+| **自動化測試** | Vitest (`prebuild` 鉤子) | 每次 `npm run build` 前強制自動執行核心演算法與解析器測試 |
+| **雲端擴充層（選配）** | Cloudflare Workers + Supabase | AI 情境代理閘道（保護 Gemini Key）、PostgreSQL RLS 同步與 Realtime 房間 |
 
 ---
 
-## 二、吃啥 2.0 目標系統架構圖
+## 📁 專案目錄結構
 
-```mermaid
-flowchart TB
-  subgraph Client["📱 前端應用層 (React 19 + Vite + Capacitor 8)"]
-    Router["React Router v7 (深層連結與返回鍵管理)"]
-    Features["Feature 模組 (Lazy Loaded)<br/>recommend / battle / wheel / crawl / footprint / islands"]
-    State["Zustand (UI/篩選狀態) + Dexie useLiveQuery (本地 DB)"]
-    Native["Capacitor 原生橋接<br/>Camera / Geolocation / Haptics / Share"]
-    Router --> Features --> State
-    Features --> Native
-  end
-
-  subgraph Edge["⚡ 無伺服器邊緣層 (Edge Functions / Cloudflare Workers)"]
-    AIProxy["Gemini AI 代理<br/>情境語意解析 / 菜單 OCR"]
-    WeatherProxy["氣象快取代理<br/>Open-Meteo / 中央氣象署"]
-    TileCDN["Geohash 美食瓦片 CDN<br/>Cloudflare R2 靜態 JSON"]
-  end
-
-  subgraph Cloud["☁️ 輕量雲端 BaaS (Supabase - 選配啟用)"]
-    Auth["匿名 / OAuth 帳號"]
-    PG["PostgreSQL (私房名單/打卡同步)"]
-    Storage["Object Storage (拍立得照片)"]
-    Realtime["Realtime Broadcast (多人共決房間)"]
-  end
-
-  State <-->|"Geohash 9宮格拉取"| TileCDN
-  Features <-->|"一句話推薦 / 拍菜單"| AIProxy
-  Features <-->|"即時天氣權重"| WeatherProxy
-  State <-->|"背景增量同步 (Local-First)"| PG
-  State <-->|"照片壓縮上傳"| Storage
-  Features <-->|"WebSocket 即時盲投/PK"| Realtime
-  Client <--> Auth
+```text
+├── public/
+│   ├── config/season-theme.json    # 營運端節慶皮膚與檔期設定
+│   └── tiles-v2/                   # Geohash 6 碼精簡瓦片索引與空間資料
+├── scripts/
+│   └── tile-compiler.mjs           # 冪等瓦片 ETL 編譯器 (清洗/去重/Geohash 切片)
+├── src/
+│   ├── app/                        # App 入口、路由表 (router.tsx) 與共用 Layout
+│   ├── stores/                     # Zustand 全域狀態 (Location / Filter / Session / Theme)
+│   ├── features/                   # 獨立業務模組 (各自懶載入)
+│   │   ├── recommend/              # 推薦主舞台、滑動卡片、迷你地圖、順路走廊、演算法
+│   │   ├── store-detail/           # 店家詳情 Bottom Sheet 與智慧菜單拆解
+│   │   ├── manage/                 # 口袋名單與私房口令交換
+│   │   ├── footprint/              # 拍立得回憶牆與味蕾 DNA
+│   │   ├── wheel/                  # 命運轉盤與盲盒
+│   │   ├── battle/                 # 雙人/多人共決擂台
+│   │   ├── crawl/                  # 4 站美食馬拉松
+│   │   └── islands/                # 冒險大世界首頁與主題島嶼
+│   └── shared/                     # Dexie DB、Geohash/天氣/AI 服務、原生橋接、共用 UI
+├── supabase/migrations/            # 雲端同步與多人房間 PostgreSQL + RLS Schema
+└── workers/ai-gateway/             # Cloudflare Worker Gemini API 代理
 ```
 
 ---
 
-## 三、技術選型原則
+## 🚀 快速開始
 
-1. **維持零負擔維運**：Phase 1 完全不需要伺服器；Phase 2 與 Phase 3 全面採用 **Serverless + 免費額度友善的 BaaS**（Cloudflare Workers / R2 + Supabase Free Tier），月活躍千人內幾乎零固定成本。
-2. **堅守 Local-First（本地優先）**：任何雲端功能都不能破壞 1.0「沒網路也能 0.3 秒開抽」的核心體驗。
-3. **漸進式遷移**：不推倒重寫所有業務邏輯，保留 1.0 已驗證的高品質資料集（商圈、四大冒險島路線、精準瓦片）與核心演算法，逐步搬遷至 2.0 新架構。
+### 1. 安裝相依套件
+```bash
+npm install
+```
+
+### 2. 編譯 Geohash 空間瓦片（選用，若有原始爬蟲瓦片）
+```bash
+npm run tiles:compile
+```
+
+### 3. 啟動本機開發伺服器
+```bash
+npm run dev
+```
+> **營運節慶皮膚預覽**：開發或驗收時，可在網址加上 `?previewWorld=cny-2027` 或 `?previewWorld=mid-autumn-2027` 即時預覽指定節慶皮膚。
+
+### 4. 執行測試與正式建置
+```bash
+# 單獨執行 Vitest 單元測試
+npm run test
+
+# 正式建置 (會透過 prebuild 自動先執行 vitest run，全數通過才進行 tsc 與 vite build)
+npm run build
+```
+
+### 5. 選配環境變數（`.env.local`）
+```env
+# 若有部署 workers/ai-gateway，填入端點即可啟用雲端 Gemini AI 語意解析；未填則自動使用本地語意引擎
+VITE_AI_GATEWAY_URL=https://your-worker.workers.dev
+```
 
 ---
 
-## 四、分階段計畫書索引
+## 📚 系統設計與工程文件
 
-請點擊各階段文件詳細檢閱架構設計、資料表規格、實作任務清單與驗收標準：
-
-| 階段 | 計畫書連結 | 核心主題 | 預估工作量 | 依賴基礎設施 |
-| :--- | :--- | :--- | :--- | :--- |
-| **UI / Theme** | [UI_UX_Design_System.md](./UI_UX_Design_System.md) | 卡片 3 秒減法、單手手勢、迷你地圖模式、營運端遠端節慶皮膚排程 × 使用者日夜護眼模式 | 整合於 Phase 1 | 無（純前端） |
-| **Data Pipeline** | [Data_Pipeline_And_Tiles_Optimization.md](./Data_Pipeline_And_Tiles_Optimization.md) | 正式機 PM2 爬蟲源頭修復、三層防呆 ETL 清洗閘門與 Geohash 瘦身發佈（99.6MB ➔ ~15MB） | 3–5 天 | 既有正式機 PM2（選配 Cloudflare R2） |
-| **Phase 1** | [Phase1_Architecture_Refactor.md](./Phase1_Architecture_Refactor.md) | 前端架構重構、路由化、Bundle 瘦身（1.3MB ➔ <350KB）與即時天氣感知 | 1–2 週 | 無（純前端） |
-| **Phase 2** | [Phase2_AI_And_Native.md](./Phase2_AI_And_Native.md) | Hybrid AI 情境一句話推薦、多模態拍菜單 OCR 與 Capacitor 原生能力滿血化 | 1–2 週 | Edge Function + Gemini API |
-| **Phase 3** | [Phase3_Cloud_And_Realtime.md](./Phase3_Cloud_And_Realtime.md) | Local-First 雲端同步、Geohash CDN 瓦片管線與多人即時掃碼共決房間 | 2–3 週 | Supabase + Cloudflare R2 |
-
----
-
-## 五、檢閱檢查點（Review Checklist）
-
-在決定啟動實作前，建議確認以下關鍵決策：
-- [ ] **專案建置方式**：是在新的 `EatWhat2.0/` 資料夾初始化全新專案再逐步搬移資料，還是直接在 `EatWhat/` 原專案開 `v2` 分支漸進重構？
-- [ ] **Phase 2 AI 方案**：是否接受透過 Cloudflare Worker 代理 Gemini API（保護 API Key），或是先以「使用者自填 Key / BYOK」作為 MVP？
-- [ ] **Phase 3 雲端服務**：偏好 **Supabase**（PostgreSQL + Realtime + Storage 一條龍）還是 **Firebase**？
+* [UI_UX_Design_System.md](./UI_UX_Design_System.md) — UI/UX 設計規範與雙軸主題架構
+* [Data_Pipeline_And_Tiles_Optimization.md](./Data_Pipeline_And_Tiles_Optimization.md) — 爬蟲防呆、三層 ETL 清洗與 Geohash 瓦片工程
+* [Phase1_Architecture_Refactor.md](./Phase1_Architecture_Refactor.md) — 前端模組化、路由與效能分包規格
+* [Phase2_AI_And_Native.md](./Phase2_AI_And_Native.md) — Hybrid AI 閘道與原生行動橋接規格
+* [Phase3_Cloud_And_Realtime.md](./Phase3_Cloud_And_Realtime.md) — Local-First 雲端同步與多人即時房間規格
