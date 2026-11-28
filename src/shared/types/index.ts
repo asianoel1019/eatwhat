@@ -114,10 +114,10 @@ export interface WorldThemeSkin {
     citywalk: { label: string; icon: string };
   };
   modals: {
-    cafe: { title: string; subtitle: string };
-    nightlife: { title: string; subtitle: string };
-    date: { title: string; subtitle: string };
-    citywalk: { title: string; subtitle: string };
+    cafe: { title: string; subtitle: string; randomBtn?: string; guideBtn?: string };
+    nightlife: { title: string; subtitle: string; randomBtn?: string; guideBtn?: string };
+    date: { title: string; subtitle: string; randomBtn?: string; guideBtn?: string };
+    citywalk: { title: string; subtitle: string; randomBtn?: string; fortuneBtn?: string };
   };
   hotspotCoords: {
     eatwhat: HotspotCoord;

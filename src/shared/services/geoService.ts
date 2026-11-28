@@ -105,8 +105,12 @@ export function getGeohashNineGrid(lat: number, lon: number): string[] {
   return Array.from(set);
 }
 
-export function openGoogleMapsNavigation(store: { name: string; latitude: number; longitude: number; address?: string }) {
+export function openGoogleMapsNavigation(store: { name: string; latitude?: number; longitude?: number; address?: string }) {
   const query = encodeURIComponent(`${store.name} ${store.address || ''}`.trim());
-  const url = `https://www.google.com/maps/search/?api=1&query=${query}&center=${store.latitude},${store.longitude}`;
+  const center =
+    typeof store.latitude === 'number' && typeof store.longitude === 'number'
+      ? `&center=${store.latitude},${store.longitude}`
+      : '';
+  const url = `https://www.google.com/maps/search/?api=1&query=${query}${center}`;
   window.open(url, '_blank', 'noopener,noreferrer');
 }

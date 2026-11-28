@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ColorSchemePref, SeasonThemeConfig, WorldPalette, WorldThemeSkin } from '@/shared/types';
-import { BUILTIN_WORLD_SKINS, resolveBuiltinSkin } from '@/shared/config/worldSkins';
+import { BUILTIN_WORLD_SKINS, resolveBuiltinSkin, setActiveWorldSkinRef } from '@/shared/config/worldSkins';
 
 const ENV_DEFAULT_SKIN = resolveBuiltinSkin(import.meta.env.VITE_APP_THEME as string | undefined);
+setActiveWorldSkinRef(ENV_DEFAULT_SKIN);
 
 function resolveScheme(pref: ColorSchemePref): 'light' | 'dark' {
   if (pref !== 'auto') return pref;
@@ -122,6 +123,7 @@ export const useThemeStore = create<ThemeState>()(
             }
           }
 
+          setActiveWorldSkinRef(selected);
           applyThemeToDom(nextResolved, selected.id, selected.palette);
           set({
             resolvedScheme: nextResolved,
@@ -132,6 +134,7 @@ export const useThemeStore = create<ThemeState>()(
           });
         } catch {
           const fallback = resolveBuiltinSkin(get().activeWorldId);
+          setActiveWorldSkinRef(fallback);
           applyThemeToDom(nextResolved, fallback.id, fallback.palette);
           set({
             resolvedScheme: nextResolved,
