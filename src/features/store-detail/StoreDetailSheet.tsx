@@ -3,6 +3,7 @@ import { Heart, Ban, Check, Navigation, Sparkles, Camera } from 'lucide-react';
 import { BottomSheet } from '@/shared/ui/BottomSheet';
 import { db } from '@/shared/db';
 import { parseMessyMenuText } from '@/shared/utils/menuParser';
+import { compressImageFile } from '@/shared/utils/imageCompressor';
 import { openGoogleMapsNavigation } from '@/shared/services/geoService';
 import type { Store } from '@/shared/types';
 
@@ -53,22 +54,22 @@ export const StoreDetailSheet: React.FC<StoreDetailSheetProps> = ({ store, onClo
     setShowParser(false);
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = String(reader.result || '');
-      if (!dataUrl) return;
-      const nextPhotos = [dataUrl, ...(store.photos || [])].slice(0, 6);
+    try {
+      const compressedDataUrl = await compressImageFile(file, 800, 0.78);
+      if (!compressedDataUrl) return;
+      const nextPhotos = [compressedDataUrl, ...(store.photos || [])].slice(0, 6);
       await db.stores.update(store.id, {
         photos: nextPhotos,
         isVisited: true,
         visitedAt: Date.now(),
         updatedAt: Date.now(),
       });
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      // ignore invalid image
+    }
   };
 
   return (

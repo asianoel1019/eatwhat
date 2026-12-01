@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Heart, Check, Ban, Share2, Download, Search, Copy } from 'lucide-react';
+import { Heart, Check, Ban, Share2, Download, Search, Copy, Plus } from 'lucide-react';
 import { db, dbService } from '@/shared/db';
 import { generatePocketShareCode, parsePocketShareCode } from '@/shared/utils/pocketShare';
 import { StoreDetailSheet } from '@/features/store-detail/StoreDetailSheet';
+import { AddStoreSheet } from './AddStoreSheet';
 import { useSessionStore } from '@/stores/useSessionStore';
 import { useNavigate } from 'react-router-dom';
 import type { Store } from '@/shared/types';
@@ -19,6 +20,7 @@ export const ManagePage: React.FC = () => {
   const [importCode, setImportCode] = useState('');
   const [packMsg, setPackMsg] = useState('');
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
+  const [isAddOpen, setIsAddOpen] = useState(false);
 
   const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -57,16 +59,26 @@ export const ManagePage: React.FC = () => {
 
   return (
     <div className="space-y-3.5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-black">🗂️ 口袋名單 ({stores.filter((s) => !s.isBlacklisted).length})</h2>
-        <button
-          type="button"
-          onClick={() => setShowPackPanel((v) => !v)}
-          className="brand-btn flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold"
-        >
-          <Share2 size={13} />
-          <span>私房口令交換</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setIsAddOpen(true)}
+            className="surface-card flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold"
+          >
+            <Plus size={13} />
+            <span>新增私房</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPackPanel((v) => !v)}
+            className="brand-btn flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold"
+          >
+            <Share2 size={13} />
+            <span>口令交換</span>
+          </button>
+        </div>
       </div>
 
       {/* 私房愛店懶人包交換面板 */}
@@ -187,6 +199,8 @@ export const ManagePage: React.FC = () => {
           navigate('/eat');
         }}
       />
+
+      <AddStoreSheet isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} />
     </div>
   );
 };

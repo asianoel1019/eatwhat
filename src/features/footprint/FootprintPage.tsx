@@ -3,21 +3,26 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
 import { db } from '@/shared/db';
 import { useSessionStore } from '@/stores/useSessionStore';
+import { computeExplorerProfile } from './footprintEngine';
 
 export const FootprintPage: React.FC = () => {
   const navigate = useNavigate();
   const { setDecidedStore } = useSessionStore();
-  const [subTab, setSubTab] = useState<'polaroid' | 'dna'>('polaroid');
+  const [subTab, setSubTab] = useState<'polaroid' | 'dna' | 'badges'>('polaroid');
 
   const stores = useLiveQuery(() => db.stores.toArray(), []) ?? [];
-  const logs = useLiveQuery(() => db.logs.orderBy('timestamp').reverse().limit(15).toArray(), []) ?? [];
+  const logs = useLiveQuery(() => db.logs.orderBy('timestamp').reverse().limit(30).toArray(), []) ?? [];
 
   const visitedStores = useMemo(
-    () => stores.filter((s) => s.isVisited || (s.photos && s.photos.length > 0)).sort((a, b) => (b.visitedAt || 0) - (a.visitedAt || 0)),
+    () =>
+      stores
+        .filter((s) => s.isVisited || (s.photos && s.photos.length > 0))
+        .sort((a, b) => (b.visitedAt || 0) - (a.visitedAt || 0)),
     [stores]
   );
 
-  // 計算味蕾 DNA 偏好比例
+  const profile = useMemo(() => computeExplorerProfile(stores, logs), [stores, logs]);
+
   const tasteDna = useMemo(() => {
     const counts = new Map<string, number>();
     logs.forEach((l) => l.chosenCuisines?.forEach((c) => counts.set(c, (counts.get(c) || 0) + 1)));
@@ -31,29 +36,53 @@ export const FootprintPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => setSubTab('polaroid')}
-          className="rounded-2xl py-2.5 text-xs font-extrabold"
-          style={{
-            backgroundColor: subTab === 'polaroid' ? 'var(--brand-primary)' : 'var(--bg-card)',
-            color: subTab === 'polaroid' ? '#fff' : 'var(--text-sub)',
-          }}
-        >
-          🎞️ 拍立得美食回憶牆 ({visitedStores.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('dna')}
-          className="rounded-2xl py-2.5 text-xs font-extrabold"
-          style={{
-            backgroundColor: subTab === 'dna' ? 'var(--brand-primary)' : 'var(--bg-card)',
-            color: subTab === 'dna' ? '#fff' : 'var(--text-sub)',
-          }}
-        >
-          🧬 味蕾 DNA 與週曆 ({logs.length})
-        </button>
+      {/* 等級稱號卡片 */}
+      <div
+        className="rounded-2xl p-4 text-white"
+        style={{ background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-secondary))' }}
+      >
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-[11px] font-bold opacity-90">美食探索等級</div>
+            <div className="text-lg font-black">
+              Lv.{profile.level} · {profile.title}
+            </div>
+          </div>
+          <div className="rounded-full bg-black/25 px-3 py-1 text-xs font-extrabold">
+            🏆 {profile.badges.filter((b) => b.unlocked).length} / {profile.badges.length}
+          </div>
+        </div>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/25">
+          <div className="h-full rounded-full bg-white transition-all" style={{ width: `${profile.progressPct}%` }} />
+        </div>
+        <div className="mt-1 flex justify-between text-[10px] font-bold opacity-90">
+          <span>EXP {profile.exp}</span>
+          <span>下一級目標 {profile.nextLevelExp}</span>
+        </div>
+      </div>
+
+      {/* 三分頁切換 */}
+      <div className="grid grid-cols-3 gap-1.5">
+        {(
+          [
+            { id: 'polaroid', label: `🎞️ 拍立得 (${visitedStores.length})` },
+            { id: 'dna', label: '🧬 味蕾 DNA' },
+            { id: 'badges', label: '🏆 成就徽章' },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setSubTab(t.id)}
+            className="rounded-xl py-2.5 text-[11px] font-extrabold"
+            style={{
+              backgroundColor: subTab === t.id ? 'var(--brand-primary)' : 'var(--bg-card)',
+              color: subTab === t.id ? '#fff' : 'var(--text-sub)',
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
       {subTab === 'polaroid' ? (
@@ -88,7 +117,7 @@ export const FootprintPage: React.FC = () => {
             ))}
           </div>
         )
-      ) : (
+      ) : subTab === 'dna' ? (
         <div className="space-y-4">
           <div className="surface-card space-y-2.5 rounded-2xl p-4">
             <h3 className="text-sm font-black">🧬 你的專屬味蕾 DNA 圖譜</h3>
@@ -116,8 +145,12 @@ export const FootprintPage: React.FC = () => {
 
           <div className="surface-card space-y-2 rounded-2xl p-4">
             <h3 className="text-sm font-black">📅 近期飲食決策時光軸</h3>
-            {logs.map((log) => (
-              <div key={log.id} className="flex items-center justify-between border-b py-2 text-xs last:border-0" style={{ borderColor: 'var(--border-subtle)' }}>
+            {logs.slice(0, 12).map((log) => (
+              <div
+                key={log.id}
+                className="flex items-center justify-between border-b py-2 text-xs last:border-0"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
                 <div>
                   <div className="font-bold">{log.chosenStoreName || '美味打卡'}</div>
                   <div className="text-[10px]" style={{ color: 'var(--text-sub)' }}>
@@ -130,6 +163,30 @@ export const FootprintPage: React.FC = () => {
               </div>
             ))}
           </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2.5">
+          {profile.badges.map((b) => (
+            <div
+              key={b.id}
+              className="surface-card space-y-1.5 rounded-2xl p-3.5"
+              style={{
+                opacity: b.unlocked ? 1 : 0.65,
+                borderColor: b.unlocked ? 'var(--brand-primary)' : 'var(--border-subtle)',
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-2xl">{b.icon}</span>
+                <span className="text-[10px] font-extrabold" style={{ color: b.unlocked ? '#10b981' : 'var(--text-sub)' }}>
+                  {b.unlocked ? '已解鎖 ✓' : `${b.progress}/${b.max}`}
+                </span>
+              </div>
+              <div className="text-xs font-black">{b.title}</div>
+              <div className="text-[10px]" style={{ color: 'var(--text-sub)' }}>
+                {b.desc}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
