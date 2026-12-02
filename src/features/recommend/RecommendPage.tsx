@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback, useMemo, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Dices, Navigation, Sparkles, Map as MapIcon, List, Copy, Check, MapPin, Wand2 } from 'lucide-react';
+import { Dices, Navigation, Sparkles, Map as MapIcon, List, Copy, Check, MapPin, Wand2, Share2 } from 'lucide-react';
+import { buildLineShareUrl, getOrCreatePlayerId, getSavedPlayerName } from '@/shared/sync/useBattleRoom';
 import { fetchManifestV2, loadNearbyGeohashStores, type DistrictCatalogItem } from '@/shared/services/dataTilesService';
 import { fetchLocalWeather } from '@/shared/services/weatherService';
 import { calculateCorridorDetourMeters, openGoogleMapsNavigation } from '@/shared/services/geoService';
@@ -234,6 +235,34 @@ export const RecommendPage: React.FC = () => {
     setAiFilter(parsed);
     setIsAiThinking(false);
     runRecommend(hydratedPool, parsed);
+  };
+
+  const handleQuickLineGroupBattle = async () => {
+    const candidates = hydratedPool.slice(0, 6);
+    if (candidates.length < 2) {
+      navigate('/play/battle');
+      return;
+    }
+    try {
+      const res = await fetch('/api/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          hostId: getOrCreatePlayerId(),
+          hostName: getSavedPlayerName() || '揪團房主',
+          candidates,
+        }),
+      });
+      if (res.ok) {
+        const room = (await res.json()) as { roomCode: string; candidates: Store[] };
+        window.open(buildLineShareUrl(room.roomCode, room.candidates.length), '_blank', 'noopener,noreferrer');
+        navigate(`/play/battle?room=${room.roomCode}`);
+        return;
+      }
+    } catch {
+      // 若本機未開 room-server，平滑導向共決頁
+    }
+    navigate('/play/battle');
   };
 
   const corridorPoints = useMemo(() => {
@@ -522,20 +551,31 @@ export const RecommendPage: React.FC = () => {
         </div>
       )}
 
-      {/* 換一批按鈕 */}
-      <button
-        type="button"
-        onClick={() => {
-          triggerNativeHaptic('medium');
-          setDecidedStore(null);
-          runRecommend(hydratedPool);
-        }}
-        disabled={loading || hydratedPool.length === 0}
-        className="brand-btn flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-black transition active:scale-[0.98] disabled:opacity-50"
-      >
-        <Dices size={18} />
-        <span>🎲 都不想吃？換一批！</span>
-      </button>
+      {/* 換一批 + 一鍵丟 LINE 群組揪投票 */}
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={handleQuickLineGroupBattle}
+          disabled={loading || hydratedPool.length < 2}
+          className="flex items-center justify-center gap-1.5 rounded-2xl bg-[#06C755] py-3.5 text-xs font-black text-white shadow-lg transition active:scale-[0.98] disabled:opacity-50"
+        >
+          <Share2 size={15} />
+          <span>LINE 揪投票</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            triggerNativeHaptic('medium');
+            setDecidedStore(null);
+            runRecommend(hydratedPool);
+          }}
+          disabled={loading || hydratedPool.length === 0}
+          className="brand-btn col-span-2 flex items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-black transition active:scale-[0.98] disabled:opacity-50"
+        >
+          <Dices size={18} />
+          <span>🎲 都不想吃？換一批！</span>
+        </button>
+      </div>
 
       {/* Bottom Sheets */}
       <StoreDetailSheet store={detailStore} onClose={() => setDetailStore(null)} onDecide={handleDecide} />

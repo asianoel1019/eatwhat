@@ -256,9 +256,11 @@ $distScripts = Join-Path $distPath "scripts"
 if (-not (Test-Path -LiteralPath $distScripts)) {
     New-Item -ItemType Directory -Path $distScripts -Force | Out-Null
 }
-$compilerSrc = Join-Path $srcRoot "scripts\tile-compiler.mjs"
-if (Test-Path -LiteralPath $compilerSrc) {
-    Copy-Item -LiteralPath $compilerSrc -Destination (Join-Path $distScripts "tile-compiler.mjs") -Force
+foreach ($scriptName in @("tile-compiler.mjs", "room-server.mjs", "roomEngine.mjs")) {
+    $sPath = Join-Path $srcRoot "scripts\$scriptName"
+    if (Test-Path -LiteralPath $sPath) {
+        Copy-Item -LiteralPath $sPath -Destination (Join-Path $distScripts $scriptName) -Force
+    }
 }
 $ecoSrc = Join-Path $srcRoot "ecosystem.config.cjs"
 if (Test-Path -LiteralPath $ecoSrc) {
