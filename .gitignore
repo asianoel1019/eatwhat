@@ -5,6 +5,9 @@ node_modules/
 dist/
 dev-dist/
 
+# Local documentation (do not push to GitHub)
+docs/
+
 # Generated Geohash tiles (compiled locally or on server via `npm run tiles:compile`)
 public/tiles-v2/gh/
 public/tiles-v2/quarantine.json

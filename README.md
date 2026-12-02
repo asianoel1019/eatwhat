@@ -107,13 +107,3 @@ npm run build
 # 若有部署 workers/ai-gateway，填入端點即可啟用雲端 Gemini AI 語意解析；未填則自動使用本地語意引擎
 VITE_AI_GATEWAY_URL=https://your-worker.workers.dev
 ```
-
----
-
-## 📚 系統設計與工程文件
-
-* [UI_UX_Design_System.md](./UI_UX_Design_System.md) — UI/UX 設計規範與雙軸主題架構
-* [Data_Pipeline_And_Tiles_Optimization.md](./Data_Pipeline_And_Tiles_Optimization.md) — 爬蟲防呆、三層 ETL 清洗與 Geohash 瓦片工程
-* [Phase1_Architecture_Refactor.md](./Phase1_Architecture_Refactor.md) — 前端模組化、路由與效能分包規格
-* [Phase2_AI_And_Native.md](./Phase2_AI_And_Native.md) — Hybrid AI 閘道與原生行動橋接規格
-* [Phase3_Cloud_And_Realtime.md](./Phase3_Cloud_And_Realtime.md) — Local-First 雲端同步與多人即時房間規格
