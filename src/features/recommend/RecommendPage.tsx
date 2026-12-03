@@ -418,7 +418,7 @@ export const RecommendPage: React.FC = () => {
         </div>
 
         {isAiExpanded && (
-          <div className="flex gap-1.5 overflow-x-auto pt-0.5">
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto pt-0.5">
             {['🌧️ 下雨近一點', '💸 便宜吃飽', '🍲 想喝熱湯', '🥗 清爽無負擔'].map((chip) => (
               <button
                 key={chip}
@@ -437,7 +437,10 @@ export const RecommendPage: React.FC = () => {
         )}
 
         {aiFilter?.aiComment && (
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-400">
+          <div
+            className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-1 text-[11px] font-bold"
+            style={{ backgroundColor: 'var(--accent-amber-bg)', color: 'var(--accent-amber)' }}
+          >
             <span>✨ {aiFilter.aiComment}</span>
             <button
               type="button"
@@ -455,7 +458,7 @@ export const RecommendPage: React.FC = () => {
       </div>
 
       {/* 橫向菜系快篩 */}
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
         {availableCuisines.map((c) => {
           const active = selectedCuisine === c;
           return (
@@ -520,7 +523,14 @@ export const RecommendPage: React.FC = () => {
       )}
 
       {planBOriginName && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2.5 text-xs font-bold text-amber-300">
+        <div
+          className="rounded-2xl border px-3.5 py-2.5 text-xs font-bold"
+          style={{
+            backgroundColor: 'var(--accent-amber-bg)',
+            borderColor: 'var(--accent-amber)',
+            color: 'var(--accent-amber)',
+          }}
+        >
           🚑 已啟動 200m 緊急救援！為您推薦「{planBOriginName}」隔壁走路 3 分鐘內的營業備案：
         </div>
       )}

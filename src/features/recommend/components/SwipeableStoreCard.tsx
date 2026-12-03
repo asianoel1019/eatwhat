@@ -71,7 +71,10 @@ export const SwipeableStoreCard: React.FC<SwipeableStoreCardProps> = ({
   };
 
   return (
-    <div className="relative overflow-hidden rounded-2xl">
+    <div
+      className="card-deal-in relative overflow-hidden rounded-2xl"
+      style={{ animationDelay: `${(rank - 1) * 55}ms` }}
+    >
       {/* 手勢底層提示 */}
       {offsetX !== 0 && (
         <div
@@ -131,7 +134,10 @@ export const SwipeableStoreCard: React.FC<SwipeableStoreCardProps> = ({
               </p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-extrabold text-amber-400">
+            <div
+              className="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold"
+              style={{ backgroundColor: 'var(--accent-amber-bg)', color: 'var(--accent-amber)' }}
+            >
               <Star size={12} fill="currentColor" />
               <span>{store.rating.toFixed(1)}</span>
             </div>
@@ -156,8 +162,8 @@ export const SwipeableStoreCard: React.FC<SwipeableStoreCardProps> = ({
             <span
               className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
               style={{
-                backgroundColor: queueRisk.isPeakRisk ? 'rgba(239, 68, 68, 0.16)' : 'var(--bg-surface)',
-                color: queueRisk.isPeakRisk ? '#f87171' : openStatus.isOpen ? '#34d399' : 'var(--text-sub)',
+                backgroundColor: queueRisk.isPeakRisk ? 'rgba(239, 68, 68, 0.16)' : openStatus.isOpen ? 'var(--accent-green-bg)' : 'var(--bg-surface)',
+                color: queueRisk.isPeakRisk ? '#dc2626' : openStatus.isOpen ? 'var(--accent-green)' : 'var(--text-sub)',
               }}
             >
               {queueRisk.isPeakRisk ? queueRisk.label : openStatus.label}

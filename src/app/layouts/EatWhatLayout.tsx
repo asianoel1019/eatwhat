@@ -132,7 +132,7 @@ export const EatWhatLayout: React.FC = () => {
       {/* 底部 4 大清晰中心導覽列 */}
       <nav
         aria-label="主要導覽"
-        className="glass-bar fixed bottom-0 left-1/2 z-40 grid w-full max-w-[480px] -translate-x-1/2 grid-cols-4 border-t px-2 pt-2 pb-[max(10px,env(safe-area-inset-bottom))]"
+        className="eatwhat-bottom-nav glass-bar fixed bottom-0 left-1/2 z-40 grid w-full max-w-[480px] -translate-x-1/2 grid-cols-4 border-t px-2 pt-2 pb-[max(10px,env(safe-area-inset-bottom))]"
       >
         <NavLink
           to="/eat"
@@ -178,7 +178,8 @@ export const EatWhatLayout: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/')}
-          className="flex flex-col items-center gap-1 rounded-xl py-1 text-[11px] font-bold text-sky-400 opacity-85 hover:opacity-100"
+          className="flex flex-col items-center gap-1 rounded-xl py-1 text-[11px] font-bold opacity-90 hover:opacity-100"
+          style={{ color: 'var(--accent-sky)' }}
         >
           <Compass size={19} />
           <span>冒險地圖</span>

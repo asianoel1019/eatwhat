@@ -81,7 +81,7 @@ export const MiniMapView: React.FC<MiniMapViewProps> = ({ center, stores, corrid
   return (
     <div className="surface-card overflow-hidden rounded-2xl">
       <div ref={containerRef} className="h-72 w-full" />
-      <div className="flex gap-2 overflow-x-auto p-3">
+      <div className="no-scrollbar flex gap-2 overflow-x-auto p-3">
         {stores.map((s, idx) => (
           <button
             key={s.id}

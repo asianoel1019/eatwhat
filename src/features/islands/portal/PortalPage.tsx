@@ -33,6 +33,15 @@ export const PortalPage: React.FC = () => {
     { id: 'citywalk', pulseColor: 'rgba(245, 158, 11, 0.5)', badgeBg: 'linear-gradient(135deg, #d97706, #10b981)' },
   ];
 
+  // 防止窄螢幕靠左右邊緣 (left > 80% 或 < 20%) 的膠囊按鈕被裁切
+  const getSafeTranslateX = (leftStr: string): string => {
+    const val = parseFloat(leftStr);
+    if (Number.isNaN(val)) return '-50%';
+    if (val >= 82) return '-76%';
+    if (val <= 18) return '-24%';
+    return '-50%';
+  };
+
   return (
     <div className="eatwhat-shell !pb-0 overflow-hidden bg-[#070b14]">
       {/* 頂部世界觀歡迎 Bar */}
@@ -64,13 +73,13 @@ export const PortalPage: React.FC = () => {
         </div>
       </header>
 
-      {/* 全幅互動世界觀插畫地圖舞台 */}
-      <div className="relative flex-1 overflow-y-auto bg-[#070b14]">
-        <div className="relative w-full select-none">
+      {/* 全幅互動世界觀插畫地圖舞台 (鎖定 9:16 避免圖片載入時熱區跳動) */}
+      <div className="no-scrollbar relative flex-1 overflow-y-auto bg-[#070b14]">
+        <div className="relative aspect-[9/16] w-full select-none bg-[#0b1220]">
           <img
             src={activeWorldSkin.images.portal}
             alt={activeWorldSkin.headerTitle}
-            className="block h-auto w-full object-cover"
+            className="block h-full w-full object-cover"
             loading="eager"
           />
 
@@ -82,11 +91,12 @@ export const PortalPage: React.FC = () => {
             <div className="portal-ambient-dot dot-4" />
           </div>
 
-          {/* 5 大精準紅框校驗互動熱區按鈕 */}
+          {/* 5 大精準紅框校驗互動熱區按鈕 (窄螢幕自動防裁切偏移) */}
           {zones.map((z) => {
             const coord = activeWorldSkin.hotspotCoords[z.id];
             const btn = activeWorldSkin.buttons[z.id];
             const isHover = activeHoverId === z.id;
+            const tx = getSafeTranslateX(coord.left);
             return (
               <button
                 key={z.id}
@@ -99,7 +109,7 @@ export const PortalPage: React.FC = () => {
                 style={{
                   top: coord.top,
                   left: coord.left,
-                  transform: isHover ? 'translate(-50%, -50%) scale(1.08)' : 'translate(-50%, -50%)',
+                  transform: isHover ? `translate(${tx}, -50%) scale(1.08)` : `translate(${tx}, -50%)`,
                 }}
               >
                 <span
@@ -107,7 +117,7 @@ export const PortalPage: React.FC = () => {
                   style={{ backgroundColor: z.pulseColor }}
                 />
                 <span
-                  className="relative flex items-center gap-1 whitespace-nowrap rounded-full border border-white/40 px-3 py-1.5 text-xs font-black text-white shadow-lg"
+                  className="relative flex items-center gap-1 whitespace-nowrap rounded-full border border-white/40 px-2.5 py-1.5 text-[11px] font-black text-white shadow-lg"
                   style={{ background: z.badgeBg }}
                 >
                   <span>{btn.icon}</span>
