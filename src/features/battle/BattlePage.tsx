@@ -66,7 +66,7 @@ export const BattlePage: React.FC = () => {
     }
     QRCode.toDataURL(getRoomShareUrl(room.roomCode), { width: 220, margin: 1 })
       .then(setQrDataUrl)
-      .catch(() => {});
+      .catch(() => { });
   }, [room?.roomCode]);
 
   // === 模式 B：8 強 1v1 PK 淘汰賽 ===
@@ -136,7 +136,7 @@ export const BattlePage: React.FC = () => {
   }, [blindStage, blindCandidates, allVotes]);
 
   const handleCopyChampion = (store: Store, label: string) => {
-    navigator.clipboard.writeText(formatShareDecisionText(store, label)).catch(() => {});
+    navigator.clipboard.writeText(formatShareDecisionText(store, label)).catch(() => { });
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -302,7 +302,7 @@ export const BattlePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  navigator.clipboard.writeText(getRoomShareUrl(room.roomCode)).catch(() => {});
+                  navigator.clipboard.writeText(getRoomShareUrl(room.roomCode)).catch(() => { });
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);
                 }}
@@ -569,135 +569,135 @@ export const BattlePage: React.FC = () => {
           </div>
         )
       ) : /* ================= 模式 3：2~5 人同機傳閱盲投 ================= */
-      blindCandidates.length < 3 ? (
-        <div className="surface-card rounded-2xl p-6 text-center text-xs" style={{ color: 'var(--text-sub)' }}>
-          請先在「吃啥推薦」載入至少 3 間周邊店家即可開啟傳閱盲投！
-        </div>
-      ) : blindStage === 'setup' ? (
-        <div className="surface-card space-y-4 rounded-3xl p-5 text-center">
-          <div className="text-3xl">🤝</div>
-          <h3 className="text-base font-black">同機傳閱盲投・找出大家最大公約數</h3>
-          <div className="space-y-1.5">
-            <div className="text-xs font-extrabold">參與人數：{playerCount} 人</div>
-            <div className="grid grid-cols-4 gap-2">
-              {[2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setPlayerCount(n)}
-                  className="surface-card rounded-xl py-2 text-xs font-black"
-                  style={{
-                    borderColor: playerCount === n ? 'var(--brand-primary)' : 'var(--border-subtle)',
-                    color: playerCount === n ? 'var(--brand-primary)' : 'var(--text-sub)',
-                  }}
-                >
-                  {n} 人
-                </button>
-              ))}
-            </div>
+        blindCandidates.length < 3 ? (
+          <div className="surface-card rounded-2xl p-6 text-center text-xs" style={{ color: 'var(--text-sub)' }}>
+            請先在「吃啥推薦」載入至少 3 間周邊店家即可開啟傳閱盲投！
           </div>
-          <button type="button" onClick={startBlindVoting} className="brand-btn w-full rounded-2xl py-3 text-xs font-black">
-            🚀 開始 {playerCount} 人保密盲投
-          </button>
-        </div>
-      ) : blindStage === 'handoff' ? (
-        <div className="surface-card space-y-4 rounded-3xl p-6 text-center">
-          <EyeOff size={36} className="mx-auto text-amber-400" />
-          <div className="text-lg font-black">請把手機交給「第 {currentPlayerIdx + 1} 位」食客</div>
-          <button
-            type="button"
-            onClick={() => setBlindStage('voting')}
-            className="brand-btn w-full rounded-2xl py-3 text-xs font-black"
-          >
-            ✋ 我是第 {currentPlayerIdx + 1} 位，開始秘密投票
-          </button>
-        </div>
-      ) : blindStage === 'voting' ? (
-        <div className="space-y-3">
-          {blindCandidates.map((store) => {
-            const picked = currentVotes[store.id];
-            return (
-              <div key={store.id} className="surface-card space-y-2 rounded-2xl p-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-black">{store.name}</span>
-                  <span className="text-xs font-bold text-amber-400">⭐ {store.rating.toFixed(1)}</span>
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(
-                    [
-                      { id: 'love', label: '👍 想吃', bg: '#10b981' },
-                      { id: 'ok', label: '😐 還行', bg: '#3b82f6' },
-                      { id: 'veto', label: '❌ 絕不', bg: '#ef4444' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setCurrentVotes((prev) => ({ ...prev, [store.id]: opt.id }))}
-                      className="rounded-xl py-2 text-xs font-bold transition"
-                      style={{
-                        backgroundColor: picked === opt.id ? opt.bg : 'var(--bg-surface)',
-                        color: picked === opt.id ? '#fff' : 'var(--text-sub)',
-                      }}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-          <button
-            type="button"
-            onClick={handleSubmitPlayerVote}
-            className="brand-btn w-full rounded-2xl py-3 text-xs font-black"
-          >
-            {currentPlayerIdx + 1 >= playerCount ? '🎉 送出並揭曉大家共識！' : '✅ 鎖定投票，交給下一位'}
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {blindRanking[0] && (
-            <div className="surface-card space-y-2.5 rounded-3xl p-5 text-center">
-              <div className="text-3xl">👑</div>
-              <div className="text-xl font-black">{blindRanking[0].store.name}</div>
-              <div className="grid grid-cols-2 gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleOpenChampionPoster(
-                      blindRanking[0].store,
-                      [`${playerCount}位好友同桌盲投`],
-                      `${playerCount}人同機盲投`,
-                      blindRanking[0].loveCount,
-                      blindRanking[0].vetoCount
-                    )
-                  }
-                  className="surface-card flex items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-bold text-amber-400"
-                >
-                  <ImageIcon size={13} />
-                  <span>IG 冠軍限動卡</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleCopyChampion(blindRanking[0].store, `${playerCount}人盲投冠軍`)}
-                  className="brand-btn flex items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-extrabold"
-                >
-                  {copied ? <Check size={13} /> : <Copy size={13} />}
-                  <span>{copied ? '已複製' : '複製召集令'}</span>
-                </button>
+        ) : blindStage === 'setup' ? (
+          <div className="surface-card space-y-4 rounded-3xl p-5 text-center">
+            <div className="text-3xl">🤝</div>
+            <h3 className="text-base font-black">同機傳閱盲投・找出大家最大公約數</h3>
+            <div className="space-y-1.5">
+              <div className="text-xs font-extrabold">參與人數：{playerCount} 人</div>
+              <div className="grid grid-cols-4 gap-2">
+                {[2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setPlayerCount(n)}
+                    className="surface-card rounded-xl py-2 text-xs font-black"
+                    style={{
+                      borderColor: playerCount === n ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                      color: playerCount === n ? 'var(--brand-primary)' : 'var(--text-sub)',
+                    }}
+                  >
+                    {n} 人
+                  </button>
+                ))}
               </div>
             </div>
-          )}
-          <button
-            type="button"
-            onClick={() => setBlindStage('setup')}
-            className="surface-card w-full rounded-xl py-2.5 text-xs font-bold"
-          >
-            🔄 重新開啟一局盲投
-          </button>
-        </div>
-      )}
+            <button type="button" onClick={startBlindVoting} className="brand-btn w-full rounded-2xl py-3 text-xs font-black">
+              🚀 開始 {playerCount} 人保密盲投
+            </button>
+          </div>
+        ) : blindStage === 'handoff' ? (
+          <div className="surface-card space-y-4 rounded-3xl p-6 text-center">
+            <EyeOff size={36} className="mx-auto text-amber-400" />
+            <div className="text-lg font-black">請把手機交給「第 {currentPlayerIdx + 1} 位」食客</div>
+            <button
+              type="button"
+              onClick={() => setBlindStage('voting')}
+              className="brand-btn w-full rounded-2xl py-3 text-xs font-black"
+            >
+              ✋ 我是第 {currentPlayerIdx + 1} 位，開始秘密投票
+            </button>
+          </div>
+        ) : blindStage === 'voting' ? (
+          <div className="space-y-3">
+            {blindCandidates.map((store) => {
+              const picked = currentVotes[store.id];
+              return (
+                <div key={store.id} className="surface-card space-y-2 rounded-2xl p-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-black">{store.name}</span>
+                    <span className="text-xs font-bold text-amber-400">⭐ {store.rating.toFixed(1)}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'love', label: '👍 想吃', bg: '#10b981' },
+                        { id: 'ok', label: '😐 還行', bg: '#3b82f6' },
+                        { id: 'veto', label: '❌ 絕不', bg: '#ef4444' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setCurrentVotes((prev) => ({ ...prev, [store.id]: opt.id }))}
+                        className="rounded-xl py-2 text-xs font-bold transition"
+                        style={{
+                          backgroundColor: picked === opt.id ? opt.bg : 'var(--bg-surface)',
+                          color: picked === opt.id ? '#fff' : 'var(--text-sub)',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={handleSubmitPlayerVote}
+              className="brand-btn w-full rounded-2xl py-3 text-xs font-black"
+            >
+              {currentPlayerIdx + 1 >= playerCount ? '🎉 送出並揭曉大家共識！' : '✅ 鎖定投票，交給下一位'}
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {blindRanking[0] && (
+              <div className="surface-card space-y-2.5 rounded-3xl p-5 text-center">
+                <div className="text-3xl">👑</div>
+                <div className="text-xl font-black">{blindRanking[0].store.name}</div>
+                <div className="grid grid-cols-2 gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenChampionPoster(
+                        blindRanking[0].store,
+                        [`${playerCount}位好友同桌盲投`],
+                        `${playerCount}人同機盲投`,
+                        blindRanking[0].loveCount,
+                        blindRanking[0].vetoCount
+                      )
+                    }
+                    className="surface-card flex items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-bold text-amber-400"
+                  >
+                    <ImageIcon size={13} />
+                    <span>IG 冠軍限動卡</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyChampion(blindRanking[0].store, `${playerCount}人盲投冠軍`)}
+                    className="brand-btn flex items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-extrabold"
+                  >
+                    {copied ? <Check size={13} /> : <Copy size={13} />}
+                    <span>{copied ? '已複製' : '複製召集令'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setBlindStage('setup')}
+              className="surface-card w-full rounded-xl py-2.5 text-xs font-bold"
+            >
+              🔄 重新開啟一局盲投
+            </button>
+          </div>
+        )}
 
       <SharePosterSheet
         isOpen={isPosterOpen}

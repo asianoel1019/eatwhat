@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { Heart, Ban, Check, Navigation, Sparkles, Camera } from 'lucide-react';
 import { BottomSheet } from '@/shared/ui/BottomSheet';
 import { db } from '@/shared/db';
 import { parseMessyMenuText } from '@/shared/utils/menuParser';
 import { compressImageFile } from '@/shared/utils/imageCompressor';
 import { openGoogleMapsNavigation } from '@/shared/services/geoService';
+import { triggerNativeHaptic } from '@/shared/native/bridge';
 import type { Store } from '@/shared/types';
 
 interface StoreDetailSheetProps {
@@ -14,44 +16,85 @@ interface StoreDetailSheetProps {
 }
 
 export const StoreDetailSheet: React.FC<StoreDetailSheetProps> = ({ store, onClose, onDecide }) => {
-  const [note, setNote] = useState(store?.userNote || '');
+  // 即時訂閱 Dexie，確保點收藏/打卡/新增菜單/上傳拍立得當下立即刷新 UI！
+  const liveDbStore = useLiveQuery(
+    () => (store ? db.stores.get(store.id) : undefined),
+    [store?.id]
+  );
+  const current = liveDbStore ? { ...store!, ...liveDbStore } : store;
+
+  const [note, setNote] = useState('');
   const [rawMenuText, setRawMenuText] = useState('');
   const [showParser, setShowParser] = useState(false);
+  const [toast, setToast] = useState('');
 
-  if (!store) return null;
+  // 切換不同店家時正確同步筆記輸入框，防止 A 店筆記串台到 B 店
+  useEffect(() => {
+    setNote(current?.userNote || '');
+    setRawMenuText('');
+    setShowParser(false);
+    setToast('');
+  }, [current?.id]);
+
+  if (!current) return null;
+
+  const flashToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2200);
+  };
+
+  const ensurePersisted = async (patch: Partial<Store>) => {
+    const exists = await db.stores.get(current.id);
+    const now = Date.now();
+    if (exists) {
+      await db.stores.update(current.id, { ...patch, updatedAt: now });
+    } else {
+      await db.stores.put({ ...current, ...patch, updatedAt: now });
+    }
+  };
 
   const handleToggleFav = async () => {
-    await db.stores.update(store.id, { isFavorite: !store.isFavorite, updatedAt: Date.now() });
+    const next = !current.isFavorite;
+    triggerNativeHaptic('light');
+    await ensurePersisted({ isFavorite: next });
+    flashToast(next ? '❤️ 已加入最愛口袋名單' : '已取消收藏');
   };
 
   const handleToggleVisited = async () => {
-    await db.stores.update(store.id, {
-      isVisited: !store.isVisited,
-      visitedAt: !store.isVisited ? Date.now() : undefined,
-      updatedAt: Date.now(),
+    const next = !current.isVisited;
+    triggerNativeHaptic(next ? 'success' : 'light');
+    await ensurePersisted({
+      isVisited: next,
+      visitedAt: next ? Date.now() : undefined,
     });
+    flashToast(next ? '✅ 已標記為吃過打卡！' : '已取消打卡');
   };
 
   const handleToggleBlacklist = async () => {
-    await db.stores.update(store.id, { isBlacklisted: !store.isBlacklisted, updatedAt: Date.now() });
+    await ensurePersisted({ isBlacklisted: !current.isBlacklisted });
     onClose();
   };
 
   const handleSaveNote = async () => {
-    await db.stores.update(store.id, { userNote: note.trim(), updatedAt: Date.now() });
+    triggerNativeHaptic('light');
+    await ensurePersisted({ userNote: note.trim() });
+    flashToast('💬 私房筆記已儲存！');
   };
 
   const handleParseMenu = async () => {
     const { items, inferredPriceLevel } = parseMessyMenuText(rawMenuText);
-    if (items.length === 0) return;
-    const merged = [...store.menuItems, ...items];
-    await db.stores.update(store.id, {
+    if (items.length === 0) {
+      flashToast('⚠️ 無法辨識菜單品項，請貼上包含菜名的文字');
+      return;
+    }
+    const merged = [...current.menuItems, ...items];
+    await ensurePersisted({
       menuItems: merged,
       ...(inferredPriceLevel ? { priceLevel: inferredPriceLevel } : {}),
-      updatedAt: Date.now(),
     });
     setRawMenuText('');
     setShowParser(false);
+    flashToast(`✨ 成功拆解並匯入 ${items.length} 道菜單品項！`);
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -60,28 +103,44 @@ export const StoreDetailSheet: React.FC<StoreDetailSheetProps> = ({ store, onClo
     try {
       const compressedDataUrl = await compressImageFile(file, 800, 0.78);
       if (!compressedDataUrl) return;
-      const nextPhotos = [compressedDataUrl, ...(store.photos || [])].slice(0, 6);
-      await db.stores.update(store.id, {
+      const nextPhotos = [compressedDataUrl, ...(current.photos || [])].slice(0, 6);
+      await ensurePersisted({
         photos: nextPhotos,
         isVisited: true,
         visitedAt: Date.now(),
-        updatedAt: Date.now(),
       });
+      triggerNativeHaptic('success');
+      flashToast('📸 拍立得照片已壓縮並收入美食手札！');
     } catch {
-      // ignore invalid image
+      flashToast('❌ 圖片處理失敗，請換一張試試');
     }
   };
 
   return (
-    <BottomSheet isOpen={Boolean(store)} onClose={onClose} title={store.name}>
+    <BottomSheet isOpen={Boolean(current)} onClose={onClose} title={current.name}>
       <div className="space-y-4">
+        {toast && (
+          <div className="rounded-xl bg-emerald-500/20 px-3 py-2 text-center text-xs font-extrabold text-emerald-400">
+            {toast}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-sub)' }}>
-          <span>⭐ {store.rating.toFixed(1)}</span>
+          <span>⭐ {current.rating.toFixed(1)}</span>
           <span>•</span>
-          <span>{'$'.repeat(store.priceLevel || 2)}</span>
+          <span>{'$'.repeat(current.priceLevel || 2)}</span>
           <span>•</span>
-          <span>{store.address || '無詳細地址'}</span>
+          <span>{current.address || '無詳細地址'}</span>
         </div>
+
+        {/* 若有拍立得照片，直接預覽 */}
+        {current.photos && current.photos.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {current.photos.map((src, idx) => (
+              <img key={idx} src={src} alt={current.name} className="h-20 w-20 shrink-0 rounded-xl object-cover" />
+            ))}
+          </div>
+        )}
 
         {/* 快速互動動作列 */}
         <div className="grid grid-cols-4 gap-2">
@@ -89,21 +148,24 @@ export const StoreDetailSheet: React.FC<StoreDetailSheetProps> = ({ store, onClo
             type="button"
             onClick={handleToggleVisited}
             className="surface-card flex flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-bold"
-            style={{ color: store.isVisited ? '#10b981' : 'var(--text-sub)' }}
+            style={{ color: current.isVisited ? '#10b981' : 'var(--text-sub)' }}
           >
             <Check size={16} />
-            <span>{store.isVisited ? '已打卡' : '打卡'}</span>
+            <span>{current.isVisited ? '已打卡 ✓' : '打卡'}</span>
           </button>
           <button
             type="button"
             onClick={handleToggleFav}
             className="surface-card flex flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-bold"
-            style={{ color: store.isFavorite ? '#f43f5e' : 'var(--text-sub)' }}
+            style={{ color: current.isFavorite ? '#f43f5e' : 'var(--text-sub)' }}
           >
-            <Heart size={16} fill={store.isFavorite ? 'currentColor' : 'none'} />
-            <span>{store.isFavorite ? '已收藏' : '收藏'}</span>
+            <Heart size={16} fill={current.isFavorite ? 'currentColor' : 'none'} />
+            <span>{current.isFavorite ? '已收藏' : '收藏'}</span>
           </button>
-          <label className="surface-card flex cursor-pointer flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-bold" style={{ color: 'var(--text-sub)' }}>
+          <label
+            className="surface-card flex cursor-pointer flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-bold"
+            style={{ color: 'var(--text-sub)' }}
+          >
             <Camera size={16} />
             <span>拍立得</span>
             <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
@@ -138,7 +200,7 @@ export const StoreDetailSheet: React.FC<StoreDetailSheetProps> = ({ store, onClo
         {/* 菜單與智慧文字拆解器 */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold">📋 菜單品項 ({store.menuItems.length})</span>
+            <span className="text-xs font-extrabold">📋 菜單品項 ({current.menuItems.length})</span>
             <button
               type="button"
               onClick={() => setShowParser((v) => !v)}
@@ -165,9 +227,9 @@ export const StoreDetailSheet: React.FC<StoreDetailSheetProps> = ({ store, onClo
             </div>
           )}
 
-          {store.menuItems.length > 0 ? (
+          {current.menuItems.length > 0 ? (
             <div className="grid grid-cols-2 gap-1.5">
-              {store.menuItems.map((m) => (
+              {current.menuItems.map((m) => (
                 <div key={m.id} className="surface-card flex items-center justify-between rounded-xl px-2.5 py-2 text-xs">
                   <span className="truncate font-semibold">{m.name}</span>
                   {m.price ? <span className="shrink-0 font-bold text-amber-400">${m.price}</span> : null}
@@ -185,7 +247,7 @@ export const StoreDetailSheet: React.FC<StoreDetailSheetProps> = ({ store, onClo
         <div className="grid grid-cols-2 gap-2 pt-2">
           <button
             type="button"
-            onClick={() => openGoogleMapsNavigation(store)}
+            onClick={() => openGoogleMapsNavigation(current)}
             className="surface-card flex items-center justify-center gap-1.5 rounded-2xl py-3 text-xs font-bold"
           >
             <Navigation size={14} />
@@ -194,7 +256,7 @@ export const StoreDetailSheet: React.FC<StoreDetailSheetProps> = ({ store, onClo
           <button
             type="button"
             onClick={() => {
-              onDecide(store);
+              onDecide(current);
               onClose();
             }}
             className="brand-btn rounded-2xl py-3 text-xs font-extrabold"

@@ -1,7 +1,7 @@
-import React, { useEffect, useState, useCallback, useMemo, lazy, Suspense } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Dices, Navigation, Sparkles, Map as MapIcon, List, Copy, Check, MapPin, Wand2, Share2 } from 'lucide-react';
+import { Dices, Navigation, Sparkles, Map as MapIcon, List, Copy, Check, Wand2, Share2, LocateFixed } from 'lucide-react';
 import { buildLineShareUrl, getOrCreatePlayerId, getSavedPlayerName } from '@/shared/sync/useBattleRoom';
 import { fetchManifestV2, loadNearbyGeohashStores, type DistrictCatalogItem } from '@/shared/services/dataTilesService';
 import { fetchLocalWeather } from '@/shared/services/weatherService';
@@ -25,7 +25,6 @@ import { parseMoodPromptLocalOrAi } from '@/shared/services/aiService';
 import { triggerNativeHaptic } from '@/shared/native/bridge';
 import type { LocationPreset, MealTime, Store } from '@/shared/types';
 
-// 迷你地圖全面懶載入，未切換至地圖模式時 0 KB 負擔
 const MiniMapView = lazy(() => import('./components/MiniMapView'));
 
 const DEFAULT_LOCATION: LocationPreset = {
@@ -39,7 +38,14 @@ const DEFAULT_LOCATION: LocationPreset = {
 
 export const RecommendPage: React.FC = () => {
   const navigate = useNavigate();
-  const { currentLocationId, setCurrentLocationId, searchRadius, corridorConfig } = useLocationStore();
+  const {
+    currentLocationId,
+    setCurrentLocationId,
+    searchRadius,
+    corridorConfig,
+    isLocationSheetOpen,
+    setLocationSheetOpen,
+  } = useLocationStore();
   const {
     selectedMealTime,
     setSelectedMealTime,
@@ -71,12 +77,14 @@ export const RecommendPage: React.FC = () => {
   const [recentEatenCuisines, setRecentEatenCuisines] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
-  const [isLocSheetOpen, setIsLocSheetOpen] = useState(false);
   const [detailStore, setDetailStore] = useState<Store | null>(null);
   const [copiedDecision, setCopiedDecision] = useState(false);
+  const [gpsPromptDismissed, setGpsPromptDismissed] = useState(false);
+  const [isQuickLocating, setIsQuickLocating] = useState(false);
 
-  // Phase 2 AI 一句話情境輸入
+  // Phase 2 AI 一句話情境輸入 (預設精簡單行，聚焦時展開快捷晶片，把推薦卡片拉回首屏！)
   const [moodPrompt, setMoodPrompt] = useState('');
+  const [isAiExpanded, setIsAiExpanded] = useState(false);
   const [aiFilter, setAiFilter] = useState<AiMoodFilter | null>(null);
   const [isAiThinking, setIsAiThinking] = useState(false);
 
@@ -84,7 +92,6 @@ export const RecommendPage: React.FC = () => {
     return savedLocations.find((l) => l.id === currentLocationId) || savedLocations[0] || DEFAULT_LOCATION;
   }, [savedLocations, currentLocationId]);
 
-  // 合併本地 DB 使用者覆寫 (最愛/筆記/拍立得/黑名單) 與 Geohash 瓦片
   const hydratedPool = useMemo(() => {
     const dbMap = new Map(allDbStores.map((s) => [s.id, s]));
     const fromLoc = corridorConfig.enabled ? savedLocations.find((l) => l.id === corridorConfig.fromLocId) : undefined;
@@ -189,6 +196,47 @@ export const RecommendPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeLocation.latitude, activeLocation.longitude, searchRadius]);
 
+  // 修復 UX Bug #3：切換營業中、餐期、深夜食堂或菜系時，立即自動重新抽籤！
+  const isFirstFilterMount = useRef(true);
+  useEffect(() => {
+    if (isFirstFilterMount.current) {
+      isFirstFilterMount.current = false;
+      return;
+    }
+    if (!loading && hydratedPool.length > 0) {
+      runRecommend(hydratedPool);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedMealTime, onlyOpenNow, isLateNightRadar, selectedCuisine]);
+
+  const handleQuickGpsBanner = () => {
+    if (!navigator.geolocation) {
+      setLocationSheetOpen(true);
+      return;
+    }
+    setIsQuickLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const preset: LocationPreset = {
+          id: `gps-${Date.now()}`,
+          name: '📍 目前 GPS 位置',
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          address: `${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`,
+          radiusMeters: searchRadius,
+        };
+        await dbService.saveLocation(preset);
+        setCurrentLocationId(preset.id);
+        setIsQuickLocating(false);
+      },
+      () => {
+        setIsQuickLocating(false);
+        setLocationSheetOpen(true);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
   const handleDecide = async (store: Store) => {
     triggerNativeHaptic('success');
     setDecidedStore(store);
@@ -234,6 +282,7 @@ export const RecommendPage: React.FC = () => {
     const parsed = await parseMoodPromptLocalOrAi(query);
     setAiFilter(parsed);
     setIsAiThinking(false);
+    setIsAiExpanded(false);
     runRecommend(hydratedPool, parsed);
   };
 
@@ -260,7 +309,7 @@ export const RecommendPage: React.FC = () => {
         return;
       }
     } catch {
-      // 若本機未開 room-server，平滑導向共決頁
+      // 若未啟動 room-server，平滑導向共決頁
     }
     navigate('/play/battle');
   };
@@ -277,130 +326,118 @@ export const RecommendPage: React.FC = () => {
   }, [corridorConfig, savedLocations]);
 
   return (
-    <div className="space-y-3.5">
-      {/* 定位切換 + 時段/營業中精簡工作列 */}
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setIsLocSheetOpen(true)}
-          className="surface-card flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold"
+    <div className="space-y-3">
+      {/* 首次無定位提示條 (讓非板橋用戶 1 秒知道可切換定位) */}
+      {savedLocations.length === 0 && !gpsPromptDismissed && (
+        <div
+          className="surface-card flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-xs"
+          style={{ borderColor: 'var(--brand-primary)' }}
         >
-          <MapPin size={13} style={{ color: 'var(--brand-primary)' }} />
-          <span className="truncate">{activeLocation.name}</span>
-          <span className="text-[10px]" style={{ color: 'var(--text-sub)' }}>
-            ▾
-          </span>
-        </button>
-
-        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={toggleOnlyOpenNow}
-            className="surface-card rounded-full px-2.5 py-1.5 text-[11px] font-bold"
-            style={{
-              borderColor: onlyOpenNow ? '#10b981' : 'var(--border-subtle)',
-              color: onlyOpenNow ? '#10b981' : 'var(--text-sub)',
-            }}
+            onClick={handleQuickGpsBanner}
+            disabled={isQuickLocating}
+            className="flex min-w-0 flex-1 items-center gap-1.5 text-left font-bold"
           >
-            {onlyOpenNow ? '🟢 營業中' : '⚪ 含休息'}
+            <LocateFixed size={14} style={{ color: 'var(--brand-primary)' }} className="shrink-0" />
+            <span className="truncate">
+              {isQuickLocating ? '正在定位中...' : '目前為預設板橋商圈 · 點我 1 秒切換至你的目前位置'}
+            </span>
           </button>
-          <select
-            value={selectedMealTime}
-            onChange={(e) => setSelectedMealTime(e.target.value as MealTime | 'all')}
-            className="surface-card rounded-full px-2.5 py-1.5 text-[11px] font-bold outline-none"
+          <button
+            type="button"
+            onClick={() => setGpsPromptDismissed(true)}
+            className="shrink-0 text-[10px] opacity-60"
           >
-            <option value="all">不限時段</option>
-            <option value="breakfast">🍳 早餐</option>
-            <option value="lunch">🍱 午餐</option>
-            <option value="teatime">☕ 下午茶</option>
-            <option value="dinner">🍲 晚餐</option>
-            <option value="late_night">🍢 宵夜</option>
-          </select>
+            ✕
+          </button>
         </div>
-      </div>
+      )}
 
       {/* 四宮格玩法快切膠囊列 */}
       <div className="grid grid-cols-4 gap-2">
         <button
           type="button"
           onClick={() => navigate('/play/wheel')}
-          className="surface-card flex flex-col items-center gap-1 rounded-2xl py-2.5 transition active:scale-95"
+          className="surface-card flex flex-col items-center gap-0.5 rounded-2xl py-2 transition active:scale-95"
         >
-          <span className="text-lg">🎡</span>
+          <span className="text-base">🎡</span>
           <span className="text-[11px] font-extrabold">轉盤盲盒</span>
         </button>
         <button
           type="button"
           onClick={() => navigate('/play/battle')}
-          className="surface-card flex flex-col items-center gap-1 rounded-2xl py-2.5 transition active:scale-95"
+          className="surface-card flex flex-col items-center gap-0.5 rounded-2xl py-2 transition active:scale-95"
         >
-          <span className="text-lg">⚔️</span>
+          <span className="text-base">⚔️</span>
           <span className="text-[11px] font-extrabold">多人共決</span>
         </button>
         <button
           type="button"
           onClick={() => navigate('/play/crawl')}
-          className="surface-card flex flex-col items-center gap-1 rounded-2xl py-2.5 transition active:scale-95"
+          className="surface-card flex flex-col items-center gap-0.5 rounded-2xl py-2 transition active:scale-95"
         >
-          <span className="text-lg">🏃‍♂️</span>
+          <span className="text-base">🏃‍♂️</span>
           <span className="text-[11px] font-extrabold">4站馬拉松</span>
         </button>
         <button
           type="button"
-          onClick={() => {
-            toggleLateNightRadar();
-            setTimeout(() => runRecommend(hydratedPool), 50);
-          }}
-          className="surface-card flex flex-col items-center gap-1 rounded-2xl py-2.5 transition active:scale-95"
+          onClick={toggleLateNightRadar}
+          className="surface-card flex flex-col items-center gap-0.5 rounded-2xl py-2 transition active:scale-95"
           style={{
             borderColor: isLateNightRadar ? '#ec4899' : 'var(--border-subtle)',
             color: isLateNightRadar ? '#f472b6' : 'var(--text-main)',
           }}
         >
-          <span className="text-lg">🏮</span>
+          <span className="text-base">🏮</span>
           <span className="text-[11px] font-extrabold">{isLateNightRadar ? '深夜開啟' : '深夜食堂'}</span>
         </button>
       </div>
 
-      {/* Phase 2: AI 一句話情境推薦膠囊 */}
-      <div className="surface-card space-y-2 rounded-2xl p-3">
+      {/* 精簡單行 AI 情境膠囊（聚焦時才展開 4 顆快捷晶片，釋放首屏空間給推薦卡片） */}
+      <div className="surface-card space-y-2 rounded-2xl px-3 py-2">
         <div className="flex items-center gap-2">
-          <Wand2 size={14} style={{ color: 'var(--brand-primary)' }} />
+          <Wand2 size={14} style={{ color: 'var(--brand-primary)' }} className="shrink-0" />
           <input
             type="text"
             value={moodPrompt}
+            onFocus={() => setIsAiExpanded(true)}
             onChange={(e) => setMoodPrompt(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleAiMoodSubmit()}
-            placeholder="告訴 AI 條件，例：下雨不想走遠、200內想喝熱湯..."
+            placeholder="告訴 AI 心情條件（例：下雨近一點、200內喝熱湯）"
             className="flex-1 bg-transparent text-xs outline-none"
           />
           <button
             type="button"
             onClick={() => handleAiMoodSubmit()}
             disabled={isAiThinking}
-            className="brand-btn rounded-xl px-3 py-1.5 text-[11px] font-extrabold"
+            className="brand-btn rounded-xl px-2.5 py-1 text-[11px] font-extrabold"
           >
-            {isAiThinking ? '解析中' : '問 AI'}
+            {isAiThinking ? '...' : '問 AI'}
           </button>
         </div>
-        <div className="flex gap-1.5 overflow-x-auto">
-          {['🌧️ 下雨近一點', '💸 便宜吃飽', '🍲 想喝熱湯', '🥗 清爽無負擔'].map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              onClick={() => {
-                setMoodPrompt(chip);
-                handleAiMoodSubmit(chip);
-              }}
-              className="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold"
-              style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-sub)' }}
-            >
-              {chip}
-            </button>
-          ))}
-        </div>
+
+        {isAiExpanded && (
+          <div className="flex gap-1.5 overflow-x-auto pt-0.5">
+            {['🌧️ 下雨近一點', '💸 便宜吃飽', '🍲 想喝熱湯', '🥗 清爽無負擔'].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => {
+                  setMoodPrompt(chip);
+                  handleAiMoodSubmit(chip);
+                }}
+                className="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold"
+                style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-sub)' }}
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+        )}
+
         {aiFilter?.aiComment && (
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-400">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-400">
             <span>✨ {aiFilter.aiComment}</span>
             <button
               type="button"
@@ -418,17 +455,14 @@ export const RecommendPage: React.FC = () => {
       </div>
 
       {/* 橫向菜系快篩 */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="flex gap-1.5 overflow-x-auto pb-0.5">
         {availableCuisines.map((c) => {
           const active = selectedCuisine === c;
           return (
             <button
               key={c}
               type="button"
-              onClick={() => {
-                setSelectedCuisine(c);
-                setTimeout(() => runRecommend(hydratedPool), 30);
-              }}
+              onClick={() => setSelectedCuisine(c)}
               className="shrink-0 rounded-full px-3 py-1 text-xs font-bold transition"
               style={{
                 backgroundColor: active ? 'var(--brand-primary)' : 'var(--bg-card)',
@@ -485,34 +519,59 @@ export const RecommendPage: React.FC = () => {
         </div>
       )}
 
-      {/* Plan B 啟動橫幅 */}
       {planBOriginName && (
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2.5 text-xs font-bold text-amber-300">
           🚑 已啟動 200m 緊急救援！為您推薦「{planBOriginName}」隔壁走路 3 分鐘內的營業備案：
         </div>
       )}
 
-      {/* 舞台標題 + 列表/地圖切換 */}
-      <div className="flex items-center justify-between">
-        <div>
+      {/* 舞台標題 + 營業中/餐期/地圖精簡整合列 */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-sm font-extrabold">
             <Sparkles size={15} style={{ color: 'var(--brand-primary)' }} />
-            <span>{planBOriginName ? '隔壁救援 3 間備案' : '精選 3 間推薦'}</span>
+            <span>{planBOriginName ? '隔壁救援備案' : '精選 3 間推薦'}</span>
           </div>
           {antiFatigueHint && (
-            <p className="text-[11px]" style={{ color: 'var(--text-sub)' }}>
+            <p className="truncate text-[10px]" style={{ color: 'var(--text-sub)' }}>
               🧬 {antiFatigueHint}
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => setViewMode((m) => (m === 'list' ? 'map' : 'list'))}
-          className="surface-card flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold"
-        >
-          {viewMode === 'list' ? <MapIcon size={13} /> : <List size={13} />}
-          <span>{viewMode === 'list' ? '地圖' : '列表'}</span>
-        </button>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleOnlyOpenNow}
+            className="surface-card rounded-full px-2 py-1 text-[10px] font-bold"
+            style={{
+              borderColor: onlyOpenNow ? '#10b981' : 'var(--border-subtle)',
+              color: onlyOpenNow ? '#10b981' : 'var(--text-sub)',
+            }}
+          >
+            {onlyOpenNow ? '🟢 營業中' : '⚪ 含休息'}
+          </button>
+          <select
+            value={selectedMealTime}
+            onChange={(e) => setSelectedMealTime(e.target.value as MealTime | 'all')}
+            className="surface-card rounded-full px-2 py-1 text-[10px] font-bold outline-none"
+          >
+            <option value="all">不限</option>
+            <option value="breakfast">🍳早</option>
+            <option value="lunch">🍱午</option>
+            <option value="teatime">☕茶</option>
+            <option value="dinner">🍲晚</option>
+            <option value="late_night">🍢宵</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => setViewMode((m) => (m === 'list' ? 'map' : 'list'))}
+            className="surface-card flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold"
+          >
+            {viewMode === 'list' ? <MapIcon size={12} /> : <List size={12} />}
+            <span>{viewMode === 'list' ? '地圖' : '列表'}</span>
+          </button>
+        </div>
       </div>
 
       {/* 主視覺：列表滑動卡片 OR 懶載入迷你地圖 */}
@@ -581,8 +640,8 @@ export const RecommendPage: React.FC = () => {
       <StoreDetailSheet store={detailStore} onClose={() => setDetailStore(null)} onDecide={handleDecide} />
 
       <LocationCorridorSheet
-        isOpen={isLocSheetOpen}
-        onClose={() => setIsLocSheetOpen(false)}
+        isOpen={isLocationSheetOpen}
+        onClose={() => setLocationSheetOpen(false)}
         locations={savedLocations}
         districts={districts}
         onSelectPreset={(loc) => setCurrentLocationId(loc.id)}

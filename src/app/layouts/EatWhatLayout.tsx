@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { Sparkles, Camera, Layers, Compass, MapPin, Sun, Moon, Clock3 } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { Sparkles, Camera, Layers, Compass, MapPin, Sun, Moon, Clock3, ArrowLeft, ChevronDown } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/shared/db';
 import { useThemeStore } from '@/stores/useThemeStore';
@@ -11,21 +11,54 @@ import type { ColorSchemePref } from '@/shared/types';
 
 export const EatWhatLayout: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isAppearanceOpen, setIsAppearanceOpen] = useState(false);
 
   const { activeWorldSkin, isSeasonalEventActive, schemePref, resolvedScheme, setSchemePref } = useThemeStore();
-  const { searchRadius, corridorConfig } = useLocationStore();
+  const { currentLocationId, searchRadius, corridorConfig, setLocationSheetOpen } = useLocationStore();
   const { weather } = useFilterStore();
 
+  const savedLocations = useLiveQuery(() => db.locations.toArray(), []) ?? [];
   const visitedCount = useLiveQuery(() => db.stores.filter((s) => Boolean(s.isVisited)).count(), []) ?? 0;
   const activeStoreCount = useLiveQuery(() => db.stores.filter((s) => !s.isBlacklisted).count(), []) ?? 0;
 
+  const activeLocationName = useMemo(() => {
+    if (corridorConfig.enabled) {
+      const fromName = savedLocations.find((l) => l.id === corridorConfig.fromLocId)?.name || '起點';
+      const toName = savedLocations.find((l) => l.id === corridorConfig.toLocId)?.name || '終點';
+      return `🛵 ${fromName} ➔ ${toName}`;
+    }
+    const found = savedLocations.find((l) => l.id === currentLocationId) || savedLocations[0];
+    return found ? `${found.name} · ${searchRadius}m` : `預設：板橋新板 · ${searchRadius}m`;
+  }, [savedLocations, currentLocationId, searchRadius, corridorConfig]);
+
+  const isPlaySubPage = location.pathname.startsWith('/play/');
+  const subPageTitle = location.pathname.includes('wheel')
+    ? '🎡 命運大轉盤 & 盲盒'
+    : location.pathname.includes('battle')
+      ? '⚔️ 多人美食共決擂台'
+      : location.pathname.includes('crawl')
+        ? '🏃‍♂️ 4 站美食馬拉松'
+        : '';
+
+  const handleHeaderLocationClick = () => {
+    if (location.pathname !== '/eat') {
+      navigate('/eat');
+    }
+    setLocationSheetOpen(true);
+  };
+
   return (
     <div className="eatwhat-shell">
-      {/* 2.0 減法極簡頂部 Header */}
+      {/* 2.0 減法極簡頂部 Header（點擊直接切換真實定位與順路走廊） */}
       <header className="glass-bar sticky top-0 z-30 border-b px-4 py-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={handleHeaderLocationClick}
+            className="flex min-w-0 items-center gap-2.5 text-left transition active:opacity-80"
+            title="點擊切換定位、商圈或順路走廊"
+          >
             <div
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xl"
               style={{
@@ -43,15 +76,14 @@ export const EatWhatLayout: React.FC = () => {
                     className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
                     style={{ backgroundColor: 'var(--brand-primary)' }}
                   >
-                    {activeWorldSkin.name}
+                    {activeWorldSkin.tagline}
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--text-sub)' }}>
-                <MapPin size={12} style={{ color: 'var(--brand-primary)' }} />
-                <span className="truncate">
-                  {corridorConfig.enabled ? '🛵 順路走廊模式' : `板橋生活圈 · ${searchRadius}m`}
-                </span>
+              <div className="flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--text-sub)' }}>
+                <MapPin size={12} style={{ color: 'var(--brand-primary)' }} className="shrink-0" />
+                <span className="truncate">{activeLocationName}</span>
+                <ChevronDown size={12} className="shrink-0 opacity-70" />
                 {weather && (
                   <span className="shrink-0 rounded-full bg-slate-500/15 px-1.5 py-0.5 text-[10px]">
                     {weather.label}
@@ -59,9 +91,9 @@ export const EatWhatLayout: React.FC = () => {
                 )}
               </div>
             </div>
-          </div>
+          </button>
 
-          {/* 右側僅留 1 顆日夜護眼切換鍵 (世界觀由營運端遠端排程控制，不開放用戶切換) */}
+          {/* 右側日夜護眼切換鍵 */}
           <button
             type="button"
             onClick={() => setIsAppearanceOpen(true)}
@@ -72,10 +104,28 @@ export const EatWhatLayout: React.FC = () => {
             {resolvedScheme === 'light' ? <Sun size={16} className="text-amber-500" /> : <Moon size={16} className="text-indigo-400" />}
           </button>
         </div>
+
+        {/* 子玩法頁返回列 (解決進入轉盤/擂台/馬拉松失去位置感) */}
+        {isPlaySubPage && (
+          <div className="mt-2.5 flex items-center justify-between border-t pt-2" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button
+              type="button"
+              onClick={() => navigate('/eat')}
+              className="flex items-center gap-1 text-xs font-extrabold"
+              style={{ color: 'var(--brand-primary)' }}
+            >
+              <ArrowLeft size={14} />
+              <span>返回吃啥推薦</span>
+            </button>
+            <span className="text-xs font-bold" style={{ color: 'var(--text-sub)' }}>
+              {subPageTitle}
+            </span>
+          </div>
+        )}
       </header>
 
       {/* 主路由內容區 */}
-      <main className="flex-1 px-4 py-4">
+      <main className="flex-1 px-4 py-3.5">
         <Outlet />
       </main>
 
@@ -88,10 +138,12 @@ export const EatWhatLayout: React.FC = () => {
           to="/eat"
           className={({ isActive }) =>
             `flex flex-col items-center gap-1 rounded-xl py-1 text-[11px] font-bold transition ${
-              isActive ? '' : 'opacity-65'
+              isActive || isPlaySubPage ? '' : 'opacity-65'
             }`
           }
-          style={({ isActive }) => ({ color: isActive ? 'var(--brand-primary)' : 'var(--text-sub)' })}
+          style={({ isActive }) => ({
+            color: isActive || isPlaySubPage ? 'var(--brand-primary)' : 'var(--text-sub)',
+          })}
         >
           <Sparkles size={19} />
           <span>吃啥推薦</span>
